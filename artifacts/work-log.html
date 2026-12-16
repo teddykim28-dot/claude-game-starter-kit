@@ -1,0 +1,987 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>개발 작업 기록</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: single working column — tabs, status chips that double as filters, then a log of entry cards newest first */
+:root {
+  --bg: #F5F6F8; --surface: #FFFFFF; --line: #DCE0E7; --fg: #17202B; --muted: #5A6577;
+  --accent: #2F54C8; --accent-fg: #FFFFFF; --accent-soft: #E7ECFA;
+  --ok: #1D7549; --ok-bg: #E2F2E9; --warn: #93560A; --warn-bg: #FAEEDA;
+  --bad: #B1271F; --bad-bg: #FAE4E2; --info: #5A3EB3; --info-bg: #EDE8FA;
+  --neutral: #546072; --neutral-bg: #ECEEF2;
+  --font-ui: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0F1319; --surface: #161B23; --line: #29303B; --fg: #E5E9EF; --muted: #97A1B1;
+  --accent: #7D99FF; --accent-fg: #0F1319; --accent-soft: #1D2846;
+  --ok: #62D198; --ok-bg: #12301F; --warn: #F0B457; --warn-bg: #352710; --bad: #FF8C82; --bad-bg: #3A1815;
+  --info: #B8A4FF; --info-bg: #251D43; --neutral: #A8B1BF; --neutral-bg: #222934; color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0F1319; --surface: #161B23; --line: #29303B; --fg: #E5E9EF; --muted: #97A1B1;
+  --accent: #7D99FF; --accent-fg: #0F1319; --accent-soft: #1D2846;
+  --ok: #62D198; --ok-bg: #12301F; --warn: #F0B457; --warn-bg: #352710; --bad: #FF8C82; --bad-bg: #3A1815;
+  --info: #B8A4FF; --info-bg: #251D43; --neutral: #A8B1BF; --neutral-bg: #222934; color-scheme: dark; }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 15px; line-height: 1.6; }
+.wrap { max-width: 920px; margin: 0 auto; padding-block: 32px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 20px; }
+.eyebrow { margin: 0; font-family: var(--font-mono); font-size: 12px; letter-spacing: .04em; color: var(--muted); }
+h1 { margin: 4px 0 6px; font-size: 28px; font-weight: 700; letter-spacing: -.01em; text-wrap: balance; }
+.lede { margin: 0; color: var(--muted); max-width: 62ch; }
+a { color: var(--accent); }
+
+.tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+.tabs button { font: inherit; font-weight: 600; background: none; border: 0; color: var(--muted); cursor: pointer;
+  padding: 10px 14px; border-bottom: 2px solid transparent; margin-bottom: -1px; display: inline-flex; align-items: center; gap: 8px; }
+.tabs button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); }
+.tabs .count { font-family: var(--font-mono); font-size: 12px; font-weight: 500; min-width: 22px; padding: 0 7px; border-radius: 999px;
+  background: var(--bad-bg); color: var(--bad); text-align: center; }
+.tabs .count[data-zero] { background: var(--neutral-bg); color: var(--muted); }
+
+.help { margin: 0; padding: 12px 14px; border-radius: 8px; background: var(--accent-soft); color: var(--fg); font-size: 14px; }
+.help b { font-weight: 600; }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: inherit; font-size: 13px; cursor: pointer; border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+  padding: 4px 11px; border-radius: 999px; display: inline-flex; gap: 6px; align-items: center; }
+.chip b { font-family: var(--font-mono); font-weight: 500; font-size: 12px; color: var(--muted); }
+.chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.chip[aria-pressed="true"] b { color: var(--accent); }
+.tools { display: flex; gap: 8px; flex-wrap: wrap; }
+input[type="search"], .addform input, .addform textarea, textarea.note-edit, select {
+  font: inherit; font-size: 14px; color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+input[type="search"] { width: 200px; max-width: 100%; }
+.btn { font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; border-radius: 6px; padding: 6px 14px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--fg); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+.btn.ghost { border-color: transparent; background: none; color: var(--muted); font-weight: 500; padding: 4px 8px; font-size: 13px; }
+.btn.danger { color: var(--bad); }
+.btn:disabled { opacity: .55; cursor: default; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.addform { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 18px; display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px 16px; }
+.addform label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; color: var(--muted); min-width: 0; }
+.addform .wide { grid-column: 1 / -1; }
+.addform textarea { min-height: 64px; resize: vertical; }
+.addform .actions { grid-column: 1 / -1; display: flex; gap: 8px; justify-content: flex-end; }
+.mono, .addform input.mono { font-family: var(--font-mono); font-size: 13px; }
+
+.notice { margin: 0; padding: 10px 14px; border-radius: 6px; background: var(--warn-bg); color: var(--warn); font-size: 14px; }
+
+.list { display: flex; flex-direction: column; gap: 12px; }
+.entry { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.entry-top { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 13px; color: var(--muted); min-width: 0; }
+.meta .date { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.tag { background: var(--neutral-bg); color: var(--fg); padding: 1px 8px; border-radius: 4px; font-size: 13px; }
+.entry h3 { margin: 0; font-size: 16px; font-weight: 600; line-height: 1.45; overflow-wrap: anywhere; }
+.pill { font-size: 13px; font-weight: 600; padding: 2px 10px; border-radius: 999px; }
+select.status { font-weight: 600; font-size: 13px; padding: 3px 8px; border-radius: 999px; cursor: pointer; }
+[data-tone="ok"] { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+[data-tone="warn"] { background: var(--warn-bg); color: var(--warn); border-color: transparent; }
+[data-tone="bad"] { background: var(--bad-bg); color: var(--bad); border-color: transparent; }
+[data-tone="info"] { background: var(--info-bg); color: var(--info); border-color: transparent; }
+[data-tone="neutral"] { background: var(--neutral-bg); color: var(--neutral); border-color: transparent; }
+dl { margin: 0; display: grid; grid-template-columns: 92px 1fr; gap: 6px 14px; font-size: 14px; }
+dt { color: var(--muted); font-size: 13px; padding-top: 1px; }
+dd { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+dd.strong { font-weight: 600; }
+.entry-foot { display: flex; gap: 4px; justify-content: flex-end; flex-wrap: wrap; }
+textarea.note-edit { width: 100%; min-height: 60px; resize: vertical; }
+.note-actions { display: flex; gap: 6px; margin-top: 6px; }
+
+/* 고르면 게임에서 — 선택지마다 플레이어가 보게 될 결과 (2026-12-02) */
+.eff { display: flex; flex-direction: column; gap: 6px; }
+.eff-row { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: baseline; padding: 8px 10px; border-radius: 6px; background: var(--neutral-bg); white-space: normal; }
+.eff-row .k { font-family: var(--font-mono); font-weight: 600; font-size: 13px; }
+.eff-row[data-chosen] { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.eff-row .mark { grid-column: 2; font-size: 12px; font-weight: 600; color: var(--accent); }
+.feat { font-family: var(--font-mono); font-weight: 600; font-size: 13px; color: var(--muted); margin-top: 6px; }
+details.devgroup { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; }
+details.devgroup > summary { cursor: pointer; font-weight: 600; }
+details.devgroup > summary .sub { font-weight: 400; font-size: 13px; color: var(--muted); }
+details.devgroup .devbody { display: flex; flex-direction: column; gap: 12px; margin-top: 12px; }
+details.devgroup .devacts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+
+.empty { text-align: center; padding: 40px 16px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); }
+.empty p { margin: 0 auto; max-width: 46ch; }
+.empty .sub { margin-top: 6px; font-size: 13px; }
+.empty .btn { margin-top: 12px; }
+
+/* 다음 할 일 */
+.qbar { display: flex; gap: 8px 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.qbar .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.sec { display: flex; flex-direction: column; gap: 10px; }
+.sec-head { display: flex; align-items: baseline; gap: 6px 10px; flex-wrap: wrap; margin-top: 8px; }
+.sec-head h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.sec-head .n { font-family: var(--font-mono); font-size: 13px; color: var(--muted); }
+.sec-head .sub { flex-basis: 100%; font-size: 13px; color: var(--muted); }
+.seg { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.seg .btn { min-width: 120px; padding: 10px 18px; font-size: 15px; }
+.qcard dl { margin-top: 6px; }
+.qcard .hint { margin: 6px 0 0; font-size: 13px; color: var(--muted); }
+.kw { font-family: var(--font-mono); font-weight: 600; }
+.qcard { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.qline { display: flex; gap: 6px 10px; align-items: center; flex-wrap: wrap; }
+.qline .id { font-family: var(--font-mono); font-weight: 600; font-size: 14px; }
+.qline .name { font-weight: 600; overflow-wrap: anywhere; }
+.qmeta { font-size: 13px; color: var(--muted); display: flex; gap: 2px 12px; flex-wrap: wrap; align-items: center; }
+.qtext { margin: 0; font-size: 14px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.sec-err { margin: 0; padding: 12px 14px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); font-size: 14px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+
+@media (max-width: 560px) {
+  h1 { font-size: 24px; }
+  dl { grid-template-columns: 1fr; gap: 0; }
+  dd { margin-bottom: 8px; }
+  input[type="search"] { width: 100%; }
+  .tools { width: 100%; }
+  .tabs { flex-wrap: wrap; }
+  .tabs button { padding: 10px 9px; white-space: nowrap; }
+}
+@media (prefers-reduced-motion: no-preference) { .entry { transition: border-color .15s; } .entry:hover { border-color: var(--muted); } }
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">__GAME_NAME__ · 명세 → 구현 반복</p>
+    <h1>개발 작업 기록</h1>
+    <p class="lede">작업은 질문으로 멈추지 않고 추천안으로 먼저 진행합니다. 그렇게 진행한 게임 규칙은 '사후 확인'에서 승인하거나 되돌리면 PC의 /next가 반영합니다. 그 밖의 결정·오류·요청도 여기에 남습니다.</p>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="기록 종류">
+    <button role="tab" id="tab-auto" data-tab="auto">자동 운전 <span class="count" id="cnt-auto" data-zero>·</span></button>
+    <button role="tab" id="tab-queue" data-tab="queue">다음 할 일 <span class="count" id="cnt-queue" data-zero>·</span></button>
+    <button role="tab" id="tab-confirm" data-tab="confirm">사후 확인 <span class="count" id="cnt-confirm">0</span></button>
+    <button role="tab" id="tab-review" data-tab="review">재검토 <span class="count" id="cnt-review">0</span></button>
+    <button role="tab" id="tab-decisions" data-tab="decisions">결정 기록 <span class="count" id="cnt-decisions">0</span></button>
+    <button role="tab" id="tab-errors" data-tab="errors">오류 트래커 <span class="count" id="cnt-errors">0</span></button>
+    <button role="tab" id="tab-requests" data-tab="requests">요청 <span class="count" id="cnt-requests">0</span></button>
+  </nav>
+
+  <p id="help" class="help" hidden></p>
+
+  <section class="toolbar" id="toolbar">
+    <div class="chips" id="chips"></div>
+    <div class="tools">
+      <input id="q" type="search" placeholder="기능·내용 검색" aria-label="기록 검색">
+      <button id="addBtn" class="btn primary" type="button">항목 추가</button>
+    </div>
+  </section>
+
+  <form id="addForm" class="addform" hidden></form>
+  <p id="notice" class="notice" hidden></p>
+  <main id="list" class="list" aria-live="polite"></main>
+</div>
+
+<script>
+const CFG = {
+  confirm: {
+    source: "decisions",
+    titleKey: "situation",
+    statuses: { agent: ["확인 대기", "warn"], approved: ["승인", "ok"], review: ["재검토", "info"], reverted: ["되돌림", "bad"] },
+    defaultStatus: "agent",
+    attention: ["agent"],
+    noAdd: true,
+    noDelete: true,
+    help: "여기에는 <b>내가 골라야 할 질문</b>(확인 대기)만 있습니다. 괜찮으면 <b>승인</b>, 다른 안을 원하면 상태를 <b>재검토</b>로 바꾸고 메모에 원하는 안을 적어 주세요 — 그 질문은 '재검토' 탭으로 옮겨져 /next가 반영할 때까지 그곳에서 기다립니다. <b>고르면 게임에서</b>는 선택지마다 플레이어가 보게 될 결과이고, 파란 줄이 지금 진행한 안입니다. 플레이어에게 차이가 없는 질문은 <b>개발 판단</b>에 접어 두었으니 한 번에 승인해도 됩니다. 이미 처리된 질문은 맨 아래 <b>처리 끝남</b>에 접어 두었습니다.",
+    fields: [
+      { k: "feature", l: "시스템 ID", mono: true },
+      { k: "question", l: "미결 번호", meta: true },
+      { k: "situation", l: "질문" },
+      { k: "options", l: "선택지" },
+      { k: "effects", l: "고르면 게임에서", effects: true },
+      { k: "choice", l: "진행한 안", strong: true },
+      { k: "response", l: "답변·처리 결과" },
+      { k: "reason", l: "추천 이유" },
+      { k: "scope", l: "영향 범위", mono: true },
+      { k: "spec", l: "명세", link: true },
+      { k: "commit", l: "커밋", mono: true, meta: true },
+      { k: "note", l: "메모", area: true, wide: true, note: true }
+    ],
+    empty: "사후 확인할 규칙이 없습니다.",
+    emptySub: "/next가 미결 사항을 추천안으로 진행하면 여기에 한 건씩 쌓입니다."
+  },
+  decisions: {
+    titleKey: "situation",
+    statuses: { agent: ["검토 대기", "warn"], review: ["재검토", "info"], reverted: ["되돌림", "bad"], approved: ["승인", "ok"] },
+    defaultStatus: "agent",
+    attention: ["agent", "review", "reverted"],
+    fields: [
+      { k: "feature", l: "시스템 ID", ph: "FLOW-01", req: true, mono: true },
+      { k: "situation", l: "상황", ph: "임시값 데이터 저장 형식 결정 필요", req: true, wide: true },
+      { k: "options", l: "제시된 선택지", ph: "JSON / .tres 리소스" },
+      { k: "choice", l: "선택", ph: ".tres 리소스", req: true, strong: true },
+      { k: "reason", l: "이유", ph: "에디터에서 바로 수정 가능, 타입 검사됨", area: true, wide: true },
+      { k: "scope", l: "영향 범위", ph: "data/craft/", mono: true },
+      { k: "commit", l: "커밋", ph: "a1b2c3d", mono: true, meta: true },
+      { k: "note", l: "메모", ph: "되돌린 이유나 다음 지시", area: true, wide: true, note: true }
+    ],
+    empty: "아직 기록된 결정이 없습니다.",
+    emptySub: "에이전트가 구현 구조 같은 권장 사항을 골라 진행하면 여기에 쌓입니다. 직접 추가하려면 '항목 추가'를 누르세요."
+  },
+  errors: {
+    titleKey: "symptom",
+    statuses: { open: ["미해결", "bad"], deferred: ["보류", "neutral"], resolved: ["해결", "ok"] },
+    defaultStatus: "open",
+    attention: ["open"],
+    fields: [
+      { k: "feature", l: "시스템 ID", ph: "FLOW-01", req: true, mono: true },
+      { k: "symptom", l: "증상", ph: "테스트 실패가 있어도 러너가 종료 코드 0 반환", req: true, wide: true },
+      { k: "cause", l: "원인", ph: "실패 집계 후 quit() 인자 누락", area: true },
+      { k: "fix", l: "해결 방법", ph: "실패 시 quit(1) 호출", area: true },
+      { k: "commit", l: "커밋", ph: "a1b2c3d", mono: true, meta: true },
+      { k: "note", l: "메모", ph: "재현 조건, 추가 지시", area: true, wide: true, note: true }
+    ],
+    empty: "기록된 오류가 없습니다.",
+    emptySub: "작업 중 오류가 나면 에이전트가 여기에 기록합니다. 직접 추가하려면 '항목 추가'를 누르세요."
+  },
+  requests: {
+    titleKey: "text",
+    statuses: { open: ["대기", "warn"], needs_confirm: ["확인 필요", "bad"], in_progress: ["처리 중", "info"], done: ["완료", "ok"], held: ["보류", "neutral"] },
+    defaultStatus: "open",
+    attention: ["open", "in_progress", "needs_confirm"],
+    ownerOnly: true,
+    addLabel: "요청 쓰기",
+    fields: [
+      { k: "kind", l: "종류", req: true, meta: true, options: [["hotfix", "핫픽스 (긴급)"], ["rework", "되돌림·재작업"], ["answer", "결정 답변"], ["other", "기타"]] },
+      { k: "target", l: "대상", ph: "CRAFT-01 또는 결정·오류 제목", meta: true },
+      { k: "text", l: "내용", ph: "무엇을 했을 때, 무엇을 기대했는데, 무엇이 일어났는지", req: true, area: true, wide: true },
+      { k: "ref", l: "연결 항목", hidden: true, mono: true },
+      { k: "response", l: "처리 결과", out: true },
+      { k: "build", l: "빌드", out: true, mono: true },
+      { k: "commit", l: "커밋", out: true, mono: true, meta: true }
+    ],
+    empty: "요청이 없습니다.",
+    emptySub: "'요청 쓰기'로 남기면 PC의 /next가 다음 실행 때 처리하고 결과를 이 줄에 적습니다. 핫픽스는 진행 중인 단계가 끝나는 대로 먼저 처리합니다."
+  }
+};
+/* 재검토 탭 (2026-12-04): 사후 확인에서 재검토·되돌림으로 답했지만 아직 반영되지 않은 것, 이행불가 승인 */
+CFG.review = Object.assign({}, CFG.confirm, {
+  help: "내가 <b>재검토·되돌림</b>으로 답해 메모에 원하는 안을 적은 질문입니다. 다음 /next가 메모대로 명세와 코드를 고치면 '반영됨'이 되어 이 탭에서 빠지고 사후 확인의 '처리 끝남'으로 갑니다. 반영 전에 생각이 바뀌면 메모를 고치거나 상태를 <b>승인</b>(진행한 안 그대로)으로 바꾸세요. <b>이행불가 승인</b>은 승인했는데 메모에 다른 안이 적혀 /next가 어느 쪽인지 정하지 못한 건입니다. 메모대로 하려면 재검토로, 진행한 안 그대로면 메모를 지워 주세요. <b>답변·처리 결과</b>에 다시 묻는 말이 있으면 그 질문만 답해 주면 됩니다.",
+  empty: "재검토를 기다리는 질문이 없습니다.",
+  emptySub: "사후 확인에서 재검토·되돌림으로 답한 질문이 /next에 반영되기 전까지 여기에 모입니다."
+});
+CFG.confirm.badgeTitle = "내가 골라야 할 질문";
+CFG.review.badgeTitle = "반영을 기다리는 재검토";
+CFG.decisions.badgeTitle = "확인이 필요한 결정";
+CFG.errors.badgeTitle = "미해결 오류";
+CFG.requests.badgeTitle = "대기·처리 중·확인 필요 요청";
+const TABS = Object.keys(CFG);
+const COLLECTIONS = ["decisions", "errors", "requests"];
+const coll = (tab) => CFG[tab].source || tab;
+const KIND = Object.fromEntries(CFG.requests.fields[0].options);
+const isTab = (t) => t === "queue" || t === "auto" || !!CFG[t];
+
+/* 다음 할 일 — Notion 시스템 명세 DB '진행 중' 보기(상태 ≠ 검증 완료)를 그대로 읽는다 */
+const NOTION = "Notion";
+const NOTION_TOOL = "notion-query-data-sources";
+const VIEW_URL = "__NOTION_PROGRESS_VIEW_URL__";
+const VIEW_INPUT = { data: { mode: "view", view_url: VIEW_URL, page_size: 100 } };
+const PENDING_REQ = ["urgent", "needs_confirm", "in_progress", "open", "held"];
+const Q = { st: "loading", items: [], at: 0, err: null, busy: false };
+let mcp = null;
+
+const S = {
+  tab: "confirm",
+  data: {}, st: {}, confirmed: {}, filter: {},
+  q: "",
+  canWrite: true,
+  isOwner: false,
+  editing: null, draft: "",
+  confirmDel: null,
+  formOpen: false,
+  prefill: null,
+  devOpen: false, bulkBusy: false
+};
+for (const t of TABS) { S.data[t] = []; S.st[t] = "loading"; S.confirmed[t] = false; S.filter[t] = "all"; }
+let db = null;
+
+const $ = (id) => document.getElementById(id);
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c instanceof Node ? c : String(c));
+  return el;
+}
+const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const hhmm = (ms) => { const d = new Date(ms); return String(d.getMonth() + 1) + "/" + d.getDate() + " " + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+
+function notice(msg) { const n = $("notice"); n.textContent = msg || ""; n.hidden = !msg; }
+
+/* 이행불가 승인: 승인했지만 메모에 다른 안이 적혀 /next가 어느 쪽을 따를지 정할 수 없어 반영하지 못한 결정 */
+const isStuck = (r) => r.status === "approved" && r.applied !== true && !!String(r.note || "").trim();
+const STUCK_TABS = ["confirm", "review", "decisions"];
+const RULE_TABS = ["confirm", "review"];
+/* 내가 고를 것: 확인 대기만. 재검토(아직 반영 안 됨)·이행불가는 재검토 탭으로 (2026-12-04) */
+const isPick = (r) => !r.superseded && r.status === "agent";
+const isReview = (r) => !r.superseded && (((r.status === "review" || r.status === "reverted") && r.applied !== true) || isStuck(r));
+/* 지금 답할 질문: 확인 대기, 또는 재검토인데 아직 반영되지 않은 것, 또는 이행불가 승인. 필요 없어진 것(superseded)은 뺀다 (2026-12-03) */
+const needsAnswer = (r) => !r.superseded && (r.status === "agent" || (r.status === "review" && r.applied !== true) || isStuck(r));
+const byFeature = (a, b) => String(a.feature || "").localeCompare(String(b.feature || "")) || String(b.date || "").localeCompare(String(a.date || "")) || (b.createdAt || 0) - (a.createdAt || 0);
+
+function rows(tab) {
+  const cfg = CFG[tab], q = S.q.trim().toLowerCase(), f = S.filter[tab];
+  return S.data[tab]
+    .filter(r => f === "all" || (f === "stuck" ? isStuck(r) : r.status === f))
+    .filter(r => !q || cfg.fields.some(fd => String(r[fd.k] || "").toLowerCase().includes(q)))
+    .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || (b.createdAt || 0) - (a.createdAt || 0));
+}
+
+function render() {
+  const tab = S.tab;
+  $("tab-queue").setAttribute("aria-selected", tab === "queue" ? "true" : "false");
+  $("tab-auto").setAttribute("aria-selected", tab === "auto" ? "true" : "false");
+  const ac = $("cnt-auto");
+  ac.textContent = CT.st === "ready" ? effective().label : "·";
+  ac.title = "지금 자동 운전 모드";
+  const qc = $("cnt-queue");
+  const nReq = pendingRequests().length;
+  const nQueue = (Q.st === "ready" ? Q.items.length : 0) + nReq;
+  qc.textContent = Q.st === "ready" || nReq ? String(nQueue) : "·";
+  qc.toggleAttribute("data-zero", nQueue === 0);
+  qc.title = "남은 시스템 ID와 대기 중인 요청";
+  for (const t of TABS) {
+    $("tab-" + t).setAttribute("aria-selected", t === tab ? "true" : "false");
+    const n = t === "confirm" ? S.data[t].filter(isPick).length : t === "review" ? S.data[t].length : S.data[t].filter(r => CFG[t].attention.includes(r.status) || (STUCK_TABS.includes(t) && isStuck(r))).length;
+    const c = $("cnt-" + t); c.textContent = n; c.toggleAttribute("data-zero", n === 0);
+    c.title = CFG[t].badgeTitle;
+  }
+  if (tab === "queue") { renderQueue(); return; }
+  if (tab === "auto") { renderAuto(); return; }
+  const cfg = CFG[tab];
+  $("toolbar").hidden = false;
+  const help = $("help");
+  help.hidden = !cfg.help;
+  help.innerHTML = cfg.help || "";
+  // chips
+  const chips = $("chips"); chips.replaceChildren();
+  const all = S.data[tab];
+  const chipList = [["all", "전체", all.length], ...Object.entries(cfg.statuses).map(([k, [t]]) => [k, t, all.filter(r => r.status === k).length])];
+  if (STUCK_TABS.includes(tab)) chipList.push(["stuck", "이행불가 승인", all.filter(isStuck).length]);
+  for (const [k, t, n] of chipList) {
+    chips.append(h("button", { class: "chip", type: "button", "aria-pressed": S.filter[tab] === k ? "true" : "false",
+      onclick: () => { S.filter[tab] = k; render(); } }, t, h("b", {}, n)));
+  }
+  $("addBtn").hidden = cfg.noAdd || !S.canWrite || !db || (cfg.ownerOnly && !S.isOwner);
+  $("addBtn").textContent = cfg.addLabel || "항목 추가";
+  renderForm();
+  // list
+  const list = $("list"); list.replaceChildren();
+  const st = S.st[tab];
+  if (st === "nodb") { list.append(emptyBox("기록을 불러올 수 없습니다.", "claude.ai에 로그인한 상태에서 이 페이지를 열어 주세요.")); return; }
+  if (st === "error") { list.append(emptyBox("기록을 불러오지 못했습니다.", "잠시 후 페이지를 다시 열어 주세요.")); return; }
+  if (st === "loading" && !all.length) { list.append(emptyBox("기록을 불러오는 중입니다…", "")); return; }
+  if (st === "slow" && !all.length) { list.append(emptyBox("기록 저장소에 아직 연결되지 않았습니다.", "네트워크 상태를 확인해 주세요. 연결되면 자동으로 표시됩니다.")); return; }
+  const rs = rows(tab);
+  if (!all.length) { list.append(emptyBox(cfg.empty, cfg.emptySub)); return; }
+  if (!rs.length) { list.append(emptyBox("조건에 맞는 항목이 없습니다.", "필터나 검색어를 바꿔 보세요.")); return; }
+  if (tab === "review") {
+    let lf = null;
+    for (const r of rs.slice().sort(byFeature)) {
+      if (r.feature !== lf) { lf = r.feature; list.append(h("div", { class: "feat" }, r.feature || "기타")); }
+      list.append(entry(tab, r));
+    }
+    return;
+  }
+  if (tab !== "confirm") { for (const r of rs) list.append(entry(tab, r)); return; }
+  /* 사후 확인: 내가 고를 것(확인 대기)만. 플레이어가 겪는 질문을 먼저, 개발 판단(kind: "dev")은 접어서 아래. 재검토는 재검토 탭 (2026-12-04) */
+  const open = rs.filter(isPick), done = rs.filter(r => !isPick(r) && !isReview(r));
+  const nRev = S.data.review.length;
+  if (nRev) list.append(h("p", { class: "help" }, "재검토로 답해 반영을 기다리는 질문 " + nRev + "건은 ",
+    h("a", { href: "#review" }, "재검토 탭"), "에 따로 모았습니다."));
+  const player = open.filter(r => r.kind !== "dev").sort(byFeature), dev = open.filter(r => r.kind === "dev").sort(byFeature);
+  if (open.length) list.append(h("div", { class: "sec-head" }, h("h2", {}, "내가 골라야 할 질문"), h("span", { class: "n" }, open.length + "건"),
+    h("span", { class: "sub" }, "기능별로 모았습니다. '고르면 게임에서'의 파란 줄이 지금 게임에 들어간 안입니다.")));
+  let lastFeat = null;
+  for (const r of player) {
+    if (r.feature !== lastFeat) { lastFeat = r.feature; list.append(h("div", { class: "feat" }, r.feature || "기타")); }
+    list.append(entry(tab, r));
+  }
+  if (!open.length) list.append(emptyBox("골라야 할 질문이 없습니다.", "처리가 끝난 질문은 아래에 접어 두었습니다."));
+  else if (!player.length && dev.length) list.append(emptyBox("플레이어가 겪는 질문은 없습니다.", "아래 개발 판단만 남아 있습니다."));
+  if (dev.length) list.append(devGroup(tab, dev));
+  if (done.length) list.append(doneGroup(tab, done));
+}
+
+function devGroup(tab, dev) {
+  const waiting = dev.filter(r => r.status === "agent");
+  const acts = h("div", { class: "devacts" },
+    S.canWrite && db && waiting.length
+      ? h("button", { class: "btn primary", type: "button", disabled: S.bulkBusy, onclick: () => approveAll(tab, waiting) }, S.bulkBusy ? "승인하는 중…" : "확인 대기 " + waiting.length + "건 모두 승인")
+      : null,
+    h("span", {}, "데이터 형식·파일 위치처럼 게임 화면에는 차이가 없는 것입니다. 다르게 하고 싶은 것만 펼쳐서 바꾸세요."));
+  const d = h("details", { class: "devgroup", ontoggle: (e) => { S.devOpen = e.target.open; } },
+    h("summary", {}, "개발 판단 " + dev.length + "건 ", h("span", { class: "sub" }, "— 플레이어에게 차이 없음" + (waiting.length ? " · 확인 대기 " + waiting.length + "건" : ""))),
+    h("div", { class: "devbody" }, acts, dev.map(r => entry(tab, r))));
+  if (S.devOpen) d.open = true;
+  return d;
+}
+function doneGroup(tab, done) {
+  const d = h("details", { class: "devgroup", ontoggle: (e) => { S.doneOpen = e.target.open; } },
+    h("summary", {}, "처리 끝남 " + done.length + "건 ", h("span", { class: "sub" }, "— 승인했거나, 메모대로 반영했거나, 더는 필요 없어진 질문")),
+    h("div", { class: "devbody" }, done.map(r => entry(tab, r))));
+  if (S.doneOpen) d.open = true;
+  return d;
+}
+async function approveAll(tab, list) {
+  if (!db || S.bulkBusy) return;
+  S.bulkBusy = true; render();
+  let fail = 0;
+  for (const r of list) {
+    try { await db.collection(coll(tab)).doc(r.id).update({ status: "approved", applied: false, updatedAt: Date.now() }); }
+    catch (_) { fail++; }
+  }
+  S.bulkBusy = false;
+  notice(fail ? "일부를 저장하지 못했습니다(" + fail + "건). 잠시 후 다시 눌러 주세요." : "개발 판단 " + list.length + "건을 승인했습니다.");
+  render();
+}
+
+/* effects: { "A": "…", "B": "…" } 또는 문자열. choice가 "A: …"로 시작하면 그 줄을 표시 */
+function effectsBox(r) {
+  const v = r.effects;
+  if (!v) return null;
+  if (typeof v !== "object") return h("dd", {}, String(v));
+  const chosen = (String(r.choice || "").match(/^\s*([A-Za-z0-9]+)\s*[:.)]/) || [])[1] || "";
+  const box = h("div", { class: "eff" });
+  for (const [k, t] of Object.entries(v)) {
+    const on = chosen && k.toUpperCase() === chosen.toUpperCase();
+    box.append(h("div", { class: "eff-row", "data-chosen": on || null },
+      h("span", { class: "k" }, k), h("span", {}, String(t)),
+      on ? h("span", { class: "mark" }, "지금 진행한 안") : null));
+  }
+  return h("dd", {}, box);
+}
+
+function emptyBox(a, b, btn) { return h("div", { class: "empty" }, h("p", {}, a), b ? h("p", { class: "sub" }, b) : null, btn || null); }
+
+/* ---------- 다음 할 일 ---------- */
+function pendingRequests() {
+  return S.data.requests
+    .filter(r => ["open", "in_progress", "needs_confirm", "held"].includes(r.status))
+    .sort((a, b) => rank(a) - rank(b) || (a.createdAt || 0) - (b.createdAt || 0));
+}
+function rank(r) { if (r.urgent && r.status !== "held") return 0; return PENDING_REQ.indexOf(r.status); }
+
+const SPEC_STATES = /초안|명세|미착수|기획/;
+function stage(item) {
+  const s = item.state;
+  if (s === "구현 준비") return "ready";
+  if (SPEC_STATES.test(s)) return "spec";
+  return "doing";
+}
+function stateTone(s) {
+  if (s === "구현 준비") return "info";
+  if (SPEC_STATES.test(s)) return "neutral";
+  return "warn";
+}
+const clean = (v) => String(v == null ? "" : v).replace(/\\([_*~`\[\]()])/g, "$1").trim();
+
+function parseView(res) {
+  let p = res && res.payload;
+  if (typeof p === "string") { try { p = JSON.parse(p); } catch (_) { p = null; } }
+  if (p && Array.isArray(p.results)) return p.results;
+  for (const b of (res && Array.isArray(res.content) ? res.content : [])) {
+    if (b && b.type === "text" && typeof b.text === "string") {
+      try { const j = JSON.parse(b.text); if (j && Array.isArray(j.results)) return j.results; } catch (_) {}
+    }
+  }
+  return null;
+}
+function toItems(results) {
+  return results.map(r => ({
+    id: clean(r["시스템 ID"]),
+    name: clean(r["시스템명"]),
+    state: clean(r["상태"]) || "알 수 없음",
+    ver: clean(r["명세 버전"]),
+    review: clean(r["명세 검토 결과"]),
+    commit: clean(r["검증 커밋"]),
+    edited: Date.parse(r["최종 수정"] || "") || 0,
+    url: /^https:\/\//.test(String(r.url || "")) ? String(r.url) : null
+  })).filter(i => i.id || i.name);
+}
+
+function onViewResult(res) {
+  const results = parseView(res);
+  if (!results) { Q.st = "error"; Q.err = { code: "shape" }; render(); return; }
+  Q.items = toItems(results);
+  Q.at = (res.cache && res.cache.storedAt) || Date.now();
+  Q.st = "ready"; Q.err = null;
+  render();
+}
+function onViewError(err) {
+  const code = (err && err.code) || "upstream_error";
+  const deny = ["needs_reauth", "server_not_connected", "selection_required", "not_in_manifest", "blocked_by_policy", "approval_required", "not_granted", "capability_disabled", "capability_removed", "consent_required"];
+  if (deny.includes(code)) Q.items = [];
+  Q.err = { code, message: err && err.message };
+  if (!(Q.st === "ready" && !deny.includes(code))) Q.st = "error";
+  render();
+}
+async function loadNow() {
+  if (!mcp || Q.busy) return;
+  Q.busy = true; render();
+  try { onViewResult(await mcp.callTool(NOTION, NOTION_TOOL, VIEW_INPUT, { cache: { refresh: true, staleTime: 0, gcTime: 600000 } })); }
+  catch (err) { onViewError(err); }
+  finally { Q.busy = false; render(); }
+}
+
+function errBox(code) {
+  const retry = h("button", { class: "btn", type: "button", onclick: loadNow, disabled: Q.busy || !mcp }, Q.busy ? "읽는 중…" : "다시 읽기");
+  const allow = h("button", { class: "btn primary", type: "button", onclick: loadNow, disabled: Q.busy || !mcp }, Q.busy ? "읽는 중…" : "Notion 읽기 허용");
+  const msg = {
+    nomcp: ["이 화면에서는 Notion을 읽을 수 없습니다.", "claude.ai에 로그인한 상태로 열어 주세요. Notion 보기는 아래 링크로 직접 열 수 있습니다.", null],
+    approval_required: ["Notion 명세 DB를 읽으려면 허용이 필요합니다.", "한 번 허용하면 다음부터는 자동으로 읽습니다.", allow],
+    not_in_manifest: ["이 페이지의 Notion 읽기가 꺼져 있습니다.", "다시 켜려면 버튼을 누르거나 아티팩트의 권한 메뉴에서 Notion을 허용해 주세요.", allow],
+    consent_required: ["Notion 명세 DB를 읽으려면 허용이 필요합니다.", "", allow],
+    needs_reauth: ["Notion 연결이 만료되었습니다.", "claude.ai 설정 → 커넥터에서 Notion을 다시 연결해 주세요.", retry],
+    server_not_connected: ["Notion 커넥터가 연결되어 있지 않습니다.", "claude.ai 설정 → 커넥터에서 Notion을 추가해 주세요.", retry],
+    selection_required: ["Notion 커넥터가 여러 개라 하나를 골라야 합니다.", "claude.ai가 띄우는 선택 창에서 고른 뒤 다시 읽어 주세요.", retry],
+    blocked_by_policy: ["조직 정책이 이 Notion 도구를 막고 있습니다.", "", null],
+    server_unavailable: ["Notion이 잠시 응답하지 않습니다.", "잠시 후 다시 읽어 주세요.", retry],
+    shape: ["Notion 응답 형식을 읽지 못했습니다.", "Notion 보기를 직접 열어 확인해 주세요.", retry]
+  }[code] || ["Notion 명세 DB를 읽지 못했습니다.", "잠시 후 다시 읽어 주세요.", retry];
+  return h("div", { class: "sec-err", role: "status" }, h("b", {}, msg[0]), msg[1] ? h("span", {}, msg[1]) : null, msg[2],
+    h("a", { href: VIEW_URL, target: "_blank", rel: "noopener" }, "Notion '진행 중' 보기 열기"));
+}
+
+function idCard(i) {
+  const tags = [];
+  if (i.commit) tags.push(h("span", { class: "tag" }, "재작업"));
+  return h("article", { class: "qcard" },
+    h("div", { class: "qline" },
+      h("span", { class: "id" }, i.id || "—"),
+      h("span", { class: "name" }, i.name),
+      h("span", { class: "pill", "data-tone": stateTone(i.state) }, i.state),
+      tags),
+    h("div", { class: "qmeta" },
+      i.ver ? h("span", {}, "명세 v" + i.ver) : null,
+      i.review ? h("span", {}, "명세 검토 " + i.review) : null,
+      i.edited ? h("span", {}, "최종 수정 " + hhmm(i.edited)) : null,
+      i.url ? h("a", { href: i.url, target: "_blank", rel: "noopener" }, "명세 열기") : null));
+}
+
+function reqCard(r) {
+  const info = CFG.requests.statuses[r.status] || ["알 수 없음", "neutral"];
+  const text = String(r.text || "(내용 없음)");
+  return h("article", { class: "qcard" },
+    h("div", { class: "qline" },
+      h("span", { class: "pill", "data-tone": r.urgent && r.status !== "held" ? "bad" : info[1] }, r.urgent && r.status === "open" ? "긴급" : info[0]),
+      r.kind ? h("span", { class: "tag" }, KIND[r.kind] || r.kind) : null,
+      r.target ? h("span", { class: "tag" }, r.target) : null,
+      h("span", { class: "qmeta" }, r.date || "")),
+    h("p", { class: "qtext" }, text.length > 180 ? text.slice(0, 180) + "…" : text));
+}
+
+function section(title, n, sub, kids) {
+  return h("section", { class: "sec" },
+    h("div", { class: "sec-head" }, h("h2", {}, title), n != null ? h("span", { class: "n" }, n + "건") : null, sub ? h("span", { class: "sub" }, sub) : null),
+    kids);
+}
+
+function renderQueue() {
+  $("toolbar").hidden = true;
+  $("addForm").hidden = true;
+  const help = $("help"); help.hidden = false;
+  help.innerHTML = "예약 작업은 15분마다 /next를 실행해 아래에서 다음 일을 고릅니다. 먼저 <b>대기 요청</b>을 처리하고(긴급이 먼저), 그다음 <b>구현 대기</b> ID를 구현 명세 색인 순서로 하나씩 진행합니다. 명세 단계 ID는 /next spec 세션이 구현 준비까지 올립니다.";
+  const list = $("list"); list.replaceChildren();
+
+  // 상단 바: 기준 시각·다시 읽기
+  const stamp = Q.st === "ready" ? "Notion 명세 DB " + hhmm(Q.at) + " 기준" : (Q.st === "loading" ? "Notion 명세 DB 읽는 중…" : "Notion 명세 DB를 읽지 못함");
+  list.append(h("div", { class: "qbar" }, h("span", {}, stamp),
+    h("div", { class: "acts" },
+      h("a", { href: VIEW_URL, target: "_blank", rel: "noopener", class: "btn ghost" }, "Notion에서 보기"),
+      h("button", { class: "btn", type: "button", onclick: loadNow, disabled: Q.busy || !mcp }, Q.busy ? "읽는 중…" : "새로 읽기"))));
+
+  // 1. 대기 요청 (작업 기록 db)
+  const reqs = pendingRequests();
+  const rst = S.st.requests;
+  let reqBody;
+  if (rst === "nodb") reqBody = emptyBox("요청을 불러올 수 없습니다.", "claude.ai에 로그인한 상태에서 열어 주세요.");
+  else if (rst === "error") reqBody = emptyBox("요청을 불러오지 못했습니다.", "잠시 후 다시 열어 주세요.");
+  else if ((rst === "loading" || rst === "slow") && !reqs.length) reqBody = emptyBox("요청을 불러오는 중입니다…", "");
+  else if (!reqs.length) reqBody = emptyBox("대기 중인 요청이 없습니다.", "");
+  else reqBody = reqs.map(reqCard);
+  list.append(section("대기 요청", reqs.length, "/next가 ID 작업보다 먼저 확인합니다. 보류는 기록만 해 둔 것입니다.", [
+    reqBody,
+    h("div", { class: "entry-foot" }, h("button", { class: "btn ghost", type: "button", onclick: () => { try { history.replaceState(null, "", "#requests"); } catch (_) {} setTab("requests"); } }, "요청 탭에서 보기"))
+  ]));
+
+  // 2~4. Notion 명세 DB
+  if (!mcp && Q.st !== "ready") {
+    if (Q.st === "loading") { list.append(section("시스템 ID", null, "", emptyBox("Notion 연결을 준비하는 중입니다…", ""))); return; }
+    list.append(section("시스템 ID", null, "", errBox("nomcp"))); return;
+  }
+  if (Q.st === "loading") { list.append(section("시스템 ID", null, "", emptyBox("Notion 명세 DB를 읽는 중입니다…", ""))); return; }
+  if (Q.st === "error") { list.append(section("시스템 ID", null, "", errBox(Q.err && Q.err.code))); return; }
+  if (Q.err) list.append(errBox(Q.err.code));
+
+  const byStage = { doing: [], ready: [], spec: [] };
+  for (const i of Q.items) byStage[stage(i)].push(i);
+  const byId = (a, b) => a.id.localeCompare(b.id);
+  byStage.doing.sort(byId); byStage.ready.sort(byId); byStage.spec.sort(byId);
+
+  if (!Q.items.length) {
+    list.append(section("시스템 ID", 0, "", emptyBox("남은 시스템 ID가 없습니다.", "명세 DB의 모든 ID가 검증 완료입니다.")));
+    return;
+  }
+  if (byStage.doing.length) list.append(section("진행 중", byStage.doing.length, "/next가 지금 구현·검토 중인 ID입니다.", byStage.doing.map(idCard)));
+  list.append(section("구현 대기", byStage.ready.length, "구현 준비가 끝난 ID입니다. /next가 구현 명세 색인 순서로 하나씩 가져갑니다(여기는 ID 이름순).",
+    byStage.ready.length ? byStage.ready.map(idCard) : emptyBox("구현을 기다리는 ID가 없습니다.", "")));
+  list.append(section("명세 단계", byStage.spec.length, "명세를 쓰거나 검토하는 중인 ID입니다. 구현 준비가 되면 구현 대기로 옮겨집니다.",
+    byStage.spec.length ? byStage.spec.map(idCard) : emptyBox("명세 단계인 ID가 없습니다.", "")));
+}
+
+/* ---------- 자동 운전 (control 컬렉션: auto·runner·tick) ---------- */
+const CT = { st: "loading", auto: null, runner: null, tick: null, busy: false };
+const MIN = 60000, MANUAL_MS = 15 * MIN, STALE_MS = 90 * MIN; /* 수동이 풀리는 시간: 15분 (2026-11-30, 전에는 1시간) */
+const num = (v) => Number(v) || 0;
+function ago(ms) {
+  const m = Math.max(0, Math.round((Date.now() - ms) / MIN));
+  if (m < 1) return "방금";
+  if (m < 60) return m + "분 전";
+  return Math.floor(m / 60) + "시간 " + (m % 60) + "분 전";
+}
+function effective() {
+  const a = CT.auto, t = CT.tick;
+  if (a && a.mode === "auto") return { k: "auto", label: "자동", tone: "ok", since: num(a.at) };
+  if (a && a.mode === "manual") {
+    const base = Math.max(num(a.at), num(t && t.manualAt));
+    if (Date.now() - base < MANUAL_MS) return { k: "manual", label: "수동", tone: "warn", since: num(a.at), until: base + MANUAL_MS };
+  }
+  return { k: "default", label: "기본", tone: "neutral" };
+}
+async function setMode(mode) {
+  if (!db || CT.busy) return;
+  CT.busy = true; render();
+  try {
+    await db.collection("control").doc("auto").set({ mode, at: Date.now(), by: "page" });
+    notice(mode === "auto"
+      ? "자동으로 켰습니다. PC의 다음 15분 예약 때 시작합니다. 바로 시작하려면 PC 세션에서 #자동 을 입력하세요."
+      : "수동으로 바꿨습니다. 새 자동은 시작하지 않고, 도는 자동은 지금 단계가 끝나면 비켜 줍니다. 바로 멈추려면 PC 세션에서 #수동지금 을 입력하세요.");
+  } catch (err) { handleWriteError(err); }
+  finally { CT.busy = false; render(); }
+}
+function kv(pairs) {
+  const dl = h("dl");
+  for (const [k, v] of pairs) if (v) dl.append(h("dt", {}, k), h("dd", {}, v));
+  return dl;
+}
+function runnerCard() {
+  const r = CT.runner;
+  if (!r) return emptyBox("아직 기록이 없습니다.", "/next가 잠금을 잡으면 무엇을 하는지 여기에 적습니다.");
+  const sessionEl = r.title || r.session
+    ? (/^claude:\/\//.test(String(r.link || "")) ? h("a", { href: r.link }, r.title || r.session) : (r.title || r.session))
+    : null;
+  if (r.state !== "running") {
+    return h("article", { class: "qcard" },
+      h("div", { class: "qline" }, h("span", { class: "pill", "data-tone": "neutral" }, "쉬는 중"), h("span", { class: "name" }, "지금 도는 /next 없음")),
+      kv([["마지막 실행", r.result || null], ["끝난 시각", num(r.endedAt) ? hhmm(num(r.endedAt)) + " (" + ago(num(r.endedAt)) + ")" : null], ["세션", sessionEl]]));
+  }
+  const stale = Date.now() - num(r.updatedAt) > STALE_MS;
+  const yielding = !!(CT.auto && CT.auto.mode === "manual" && num(CT.auto.at) > num(r.startedAt) && /auto/.test(String(r.mode || "")));
+  const tone = stale ? "bad" : yielding ? "warn" : "info";
+  const label = stale ? "끊긴 것 같음" : yielding ? "비켜 줄 예정" : "진행 중";
+  const hint = stale ? "90분 넘게 갱신이 없습니다. 다음 자동 실행이 잠금을 넘겨받아 이어 갑니다."
+    : yielding ? "지금 단계가 끝나면 잠금을 풀고 멈춥니다. 바로 멈추려면 PC 세션에서 #수동지금 을 입력하세요."
+    : null;
+  return h("article", { class: "qcard" },
+    h("div", { class: "qline" },
+      h("span", { class: "pill", "data-tone": tone }, label),
+      h("span", { class: "id" }, r.id && r.id !== "-" ? r.id : "ID 고르는 중"),
+      r.step ? h("span", { class: "tag" }, r.step) : null,
+      r.mode ? h("span", { class: "tag" }, r.mode === "manual" ? "수동 /next" : "자동 (" + r.mode + ")") : null),
+    kv([["세션", sessionEl], ["브랜치", r.branch || null], ["기기", r.host || null],
+      ["시작", num(r.startedAt) ? hhmm(num(r.startedAt)) : null],
+      ["마지막 갱신", num(r.updatedAt) ? hhmm(num(r.updatedAt)) + " (" + ago(num(r.updatedAt)) + ")" : null]]),
+    hint ? h("p", { class: "hint" }, hint) : null);
+}
+function tickCard() {
+  const t = CT.tick;
+  if (!t) return emptyBox("아직 예약 확인 기록이 없습니다.", "15분 예약이 한 번 돌면 결과가 여기에 남습니다.");
+  return h("article", { class: "qcard" },
+    h("div", { class: "qline" }, h("span", { class: "name" }, t.result || "—"), h("span", { class: "qmeta" }, num(t.at) ? hhmm(num(t.at)) + " (" + ago(num(t.at)) + ")" : "")),
+    kv([["PC 마지막 입력", num(t.manualAt) ? hhmm(num(t.manualAt)) : null],
+      ["자동 재개 예정", num(t.resumeAt) > Date.now() ? hhmm(num(t.resumeAt)) : null]]));
+}
+function renderAuto() {
+  $("toolbar").hidden = true;
+  $("addForm").hidden = true;
+  const help = $("help"); help.hidden = false;
+  help.innerHTML = "자동 실행을 켜고 끕니다. <b>수동으로</b> 바꾸면 새 자동은 시작하지 않고, 도는 자동은 지금 단계를 마친 뒤 비켜 줍니다. 마지막 입력 뒤 15분이 지나면 저절로 풀립니다. <b>자동 켜기</b>는 PC의 다음 15분 예약 때 시작하고, 끌 때까지 입력과 상관없이 돕니다.";
+  const list = $("list"); list.replaceChildren();
+  if (CT.st === "nodb") { list.append(emptyBox("자동 운전 상태를 불러올 수 없습니다.", "claude.ai에 로그인한 상태에서 열어 주세요.")); return; }
+  if (CT.st === "error") { list.append(emptyBox("자동 운전 상태를 불러오지 못했습니다.", "잠시 후 페이지를 다시 열어 주세요.")); return; }
+  if (CT.st === "loading" || CT.st === "slow") { list.append(emptyBox(CT.st === "slow" ? "기록 저장소에 아직 연결되지 않았습니다." : "자동 운전 상태를 불러오는 중입니다…", "")); return; }
+  const e = effective();
+  const canSet = S.canWrite && S.isOwner && !!db;
+  const sub = e.k === "auto" ? hhmm(e.since) + "에 켰습니다. 끌 때까지 입력과 상관없이 자동이 돕니다."
+    : e.k === "manual" ? hhmm(e.until) + "까지 수동입니다(" + hhmm(e.since) + "에 끔). 그 뒤 입력이 없으면 기본으로 돌아갑니다."
+    : "토글을 쓰지 않은 상태입니다. PC에 마지막으로 입력하고 15분이 지나면 자동이 돕니다.";
+  const seg = h("div", { class: "seg", role: "group", "aria-label": "자동/수동 전환" },
+    [["auto", "자동 켜기"], ["manual", "수동으로"]].map(([m, t]) => h("button", {
+      type: "button", class: "btn" + (e.k === m ? " primary" : ""), "aria-pressed": e.k === m ? "true" : "false",
+      disabled: !canSet || CT.busy, onclick: () => setMode(m) }, t)));
+  list.append(section("지금 모드", null, "", h("article", { class: "qcard" },
+    h("div", { class: "qline" }, h("span", { class: "pill", "data-tone": e.tone }, e.label), h("span", { class: "qmeta" }, sub)),
+    seg,
+    canSet ? null : h("p", { class: "hint" }, "소유자만 바꿀 수 있습니다."))));
+  list.append(section("지금 도는 /next", null, "/next가 잠금을 잡고 놓을 때와 단계가 바뀔 때마다 적습니다.", runnerCard()));
+  list.append(section("마지막 예약 확인", null, "15분 예약이 돌 때마다 시작했는지, 왜 넘겼는지 남깁니다.", tickCard()));
+  list.append(section("PC 세션 키워드", null, "PC Claude 앱의 아무 세션에 입력하면 바로 처리합니다.", h("article", { class: "qcard" },
+    h("p", { class: "qtext" }, h("span", { class: "kw" }, "#자동"), " — 자동으로 켜고 이어 달리기를 바로 시작합니다."),
+    h("p", { class: "qtext" }, h("span", { class: "kw" }, "#수동"), " — 수동으로 바꾸고 지금 도는 것을 보여 줍니다. 도는 자동은 단계가 끝나면 비켜 줍니다."),
+    h("p", { class: "qtext" }, h("span", { class: "kw" }, "#수동지금"), " — 수동으로 바꾸고 도는 자동 세션을 바로 멈춥니다."))));
+}
+setInterval(() => { if (S.tab === "auto") render(); }, 30000);
+
+/* ---------- 기록 탭 ---------- */
+function entry(tab, r) {
+  const cfg = CFG[tab];
+  const statusInfo = cfg.statuses[r.status] || ["알 수 없음", "neutral"];
+  let statusEl;
+  if (S.canWrite && db) {
+    statusEl = h("select", { class: "status", "data-tone": statusInfo[1], "aria-label": "상태 변경", id: "st-" + tab + "-" + r.id,
+      onchange: (e) => setStatus(tab, r, e.target.value) },
+      Object.entries(cfg.statuses).map(([k, [t]]) => { const o = h("option", { value: k }, t); if (k === r.status) o.selected = true; return o; }));
+  } else statusEl = h("span", { class: "pill", "data-tone": statusInfo[1] }, statusInfo[0]);
+
+  const metaEls = [h("span", { class: "date" }, r.date || "—")];
+  if (r.kind && tab === "requests") metaEls.push(h("span", { class: "pill", "data-tone": r.kind === "hotfix" ? "bad" : "neutral" }, KIND[r.kind] || r.kind));
+  if (r.feature) metaEls.push(h("span", { class: "tag" }, r.feature));
+  if (r.question) metaEls.push(h("span", { class: "tag" }, r.question));
+  if (r.target) metaEls.push(h("span", { class: "tag" }, r.target));
+  if (RULE_TABS.includes(tab) && r.applied) metaEls.push(h("span", { class: "pill", "data-tone": "ok" }, "반영됨"));
+  if (tab === "review" && !r.applied && !isStuck(r)) metaEls.push(h("span", { class: "pill", "data-tone": "warn" }, "반영 대기"));
+  if (RULE_TABS.includes(tab) && r.superseded) metaEls.push(h("span", { class: "pill", "data-tone": "neutral" }, "필요 없어짐"));
+  if (STUCK_TABS.includes(tab) && isStuck(r)) metaEls.push(h("span", { class: "pill", "data-tone": "bad", title: "승인했지만 메모에 다른 안이 있어 /next가 반영하지 못함" }, "이행불가"));
+  if (r.commit) metaEls.push(h("span", { class: "mono", title: "커밋" }, String(r.commit).slice(0, 12)));
+
+  const dl = h("dl");
+  for (const f of cfg.fields) {
+    if (f.k === "feature" || f.k === cfg.titleKey || f.meta) continue;
+    if (f.note) {
+      if (S.editing === tab + "/" + r.id) {
+        const ta = h("textarea", { class: "note-edit", id: "note-" + r.id, "aria-label": "메모",
+          placeholder: RULE_TABS.includes(tab) ? "원하는 안과 이유 (예: B로. 용병만 이름이 보이면 충분)" : "",
+          oninput: (e) => { S.draft = e.target.value; } });
+        ta.value = S.draft;
+        dl.append(h("dt", {}, f.l), h("dd", {}, ta, h("div", { class: "note-actions" },
+          h("button", { class: "btn", type: "button", onclick: () => saveNote(tab, r.id) }, "메모 저장"),
+          h("button", { class: "btn ghost", type: "button", onclick: () => { S.editing = null; render(); } }, "취소"))));
+        setTimeout(() => { const el = $("note-" + r.id); if (el && document.activeElement !== el) el.focus(); }, 0);
+        continue;
+      }
+      if (!r.note) continue;
+    }
+    if (!r[f.k]) continue;
+    if (f.effects) { const dd = effectsBox(r); if (dd) dl.append(h("dt", {}, f.l), dd); continue; }
+    if (f.link && /^https:\/\//.test(String(r[f.k]))) {
+      dl.append(h("dt", {}, f.l), h("dd", {}, h("a", { href: r[f.k], target: "_blank", rel: "noopener" }, "Notion 명세 열기")));
+      continue;
+    }
+    dl.append(h("dt", {}, f.l), h("dd", { class: (f.strong ? "strong " : "") + (f.mono ? "mono" : "") }, r[f.k]));
+  }
+
+  const foot = h("div", { class: "entry-foot" });
+  if (S.canWrite && db && tab === "requests" && r.status === "needs_confirm" && S.isOwner)
+    foot.append(h("button", { class: "btn primary", type: "button", onclick: () => confirmRequest(r.id) }, "진행 승인"));
+  if (S.canWrite && db && RULE_TABS.includes(tab) && r.status === "agent")
+    foot.append(h("button", { class: "btn primary", type: "button", onclick: () => setStatus(tab, r, "approved") }, "승인"));
+  if (S.canWrite && db && tab !== "requests" && !RULE_TABS.includes(tab) && S.isOwner)
+    foot.append(h("button", { class: "btn ghost", type: "button", onclick: () => openRequest(tab, r) }, "요청 보내기"));
+  if (S.canWrite && db) {
+    if (cfg.fields.some(f => f.note) && S.editing !== tab + "/" + r.id)
+      foot.append(h("button", { class: "btn ghost", type: "button", onclick: () => { S.editing = tab + "/" + r.id; S.draft = r.note || ""; render(); } }, r.note ? "메모 수정" : "메모 추가"));
+    if (!cfg.noDelete) {
+      if (S.confirmDel === tab + "/" + r.id) {
+        foot.append(h("button", { class: "btn ghost danger", type: "button", onclick: () => removeRow(tab, r.id) }, "삭제 확인"),
+          h("button", { class: "btn ghost", type: "button", onclick: () => { S.confirmDel = null; render(); } }, "취소"));
+      } else foot.append(h("button", { class: "btn ghost", type: "button", onclick: () => { S.confirmDel = tab + "/" + r.id; render(); } }, "삭제"));
+    }
+  }
+
+  return h("article", { class: "entry" },
+    h("div", { class: "entry-top" }, h("div", { class: "meta" }, metaEls), statusEl),
+    h("h3", {}, r[cfg.titleKey] || "(내용 없음)"),
+    dl.childNodes.length ? dl : null,
+    foot.childNodes.length ? foot : null);
+}
+
+function renderForm() {
+  const form = $("addForm"), cfg = CFG[S.tab];
+  form.hidden = !S.formOpen;
+  if (!S.formOpen) { form.replaceChildren(); return; }
+  if (form.dataset.tab === S.tab && form.childNodes.length) return;
+  form.dataset.tab = S.tab;
+  form.replaceChildren();
+  const pre = S.prefill || {};
+  for (const f of cfg.fields) {
+    if (f.note || f.out) continue;
+    if (f.hidden) { if (pre[f.k]) { const hi = h("input", { type: "hidden", name: f.k }); hi.value = pre[f.k]; form.append(hi); } continue; }
+    let input;
+    if (f.options) {
+      input = h("select", { id: "f-" + f.k, name: f.k }, f.options.map(([v, t]) => h("option", { value: v }, t)));
+      if (pre[f.k]) input.value = pre[f.k];
+    } else {
+      input = f.area ? h("textarea", { id: "f-" + f.k, name: f.k, placeholder: f.ph || "" })
+                     : h("input", { id: "f-" + f.k, name: f.k, placeholder: f.ph || "", class: f.mono ? "mono" : null, required: f.req });
+      if (f.area && f.req) input.required = true;
+      if (pre[f.k]) input.value = pre[f.k];
+    }
+    form.append(h("label", { class: f.wide ? "wide" : null }, f.l + (f.req ? " *" : ""), input));
+  }
+  form.append(h("div", { class: "actions" },
+    h("button", { class: "btn", type: "button", onclick: () => { S.formOpen = false; render(); } }, "취소"),
+    h("button", { class: "btn primary", type: "submit" }, "저장")));
+}
+
+async function addRow(e) {
+  e.preventDefault();
+  const tab = S.tab, cfg = CFG[tab], fd = new FormData($("addForm"));
+  if (!cfg || cfg.noAdd) return;
+  const doc = { date: today(), status: cfg.defaultStatus, createdAt: Date.now() };
+  for (const f of cfg.fields) { if (f.out) continue; const v = String(fd.get(f.k) || "").trim(); if (v) doc[f.k] = v; }
+  if (tab === "requests") { doc.urgent = doc.kind === "hotfix"; doc.confirmed = false; }
+  try { await db.collection(coll(tab)).add(doc); S.formOpen = false; S.prefill = null; notice(tab === "requests" ? "요청을 남겼습니다. PC의 /next가 다음 실행 때 처리합니다." : ""); render(); }
+  catch (err) { handleWriteError(err); }
+}
+function openRequest(tab, r) {
+  const title = r[CFG[tab].titleKey] || "";
+  S.prefill = { kind: tab === "errors" ? "hotfix" : "rework", target: (r.feature ? r.feature + " · " : "") + title.slice(0, 60), ref: coll(tab) + "/" + r.id };
+  try { history.replaceState(null, "", "#requests"); } catch (_) {}
+  S.tab = "requests"; S.formOpen = true; S.editing = null; S.confirmDel = null;
+  $("addForm").dataset.tab = "";
+  render();
+  const t = $("f-text"); if (t) t.focus();
+}
+async function confirmRequest(id) {
+  try { await db.collection("requests").doc(id).update({ status: "open", confirmed: true, updatedAt: Date.now() }); notice("진행을 승인했습니다. 다음 /next 실행 때 이어서 처리합니다."); }
+  catch (err) { handleWriteError(err); }
+}
+async function setStatus(tab, r, status) {
+  const patch = { status, updatedAt: Date.now() };
+  if (RULE_TABS.includes(tab) && status !== r.status) patch.applied = false;
+  try {
+    await db.collection(coll(tab)).doc(r.id).update(patch);
+    if (RULE_TABS.includes(tab) && (status === "review" || status === "reverted") && !r.note) {
+      S.editing = tab + "/" + r.id; S.draft = "";
+      notice("원하는 안과 이유를 메모에 적어 주세요. 메모가 있어야 /next가 반영할 수 있습니다.");
+      render();
+    } else if (RULE_TABS.includes(tab) && (status === "review" || status === "reverted")) notice("재검토 탭으로 옮겼습니다. 다음 /next가 메모대로 반영합니다.");
+    else if (RULE_TABS.includes(tab) && status === "approved") notice("승인했습니다. 다음 /next가 명세의 잠정 표시를 확정으로 바꿉니다.");
+    else notice("");
+  }
+  catch (err) { handleWriteError(err); render(); }
+}
+async function saveNote(tab, id) {
+  const note = S.draft.trim();
+  try { await db.collection(coll(tab)).doc(id).update({ note, updatedAt: Date.now() }); S.editing = null; notice(""); render(); }
+  catch (err) { handleWriteError(err); }
+}
+async function removeRow(tab, id) {
+  try { await db.collection(coll(tab)).doc(id).delete(); S.confirmDel = null; notice(""); render(); }
+  catch (err) { handleWriteError(err); }
+}
+function handleWriteError(err) {
+  const code = err && err.code;
+  if (code === "invalid_argument" || code === "not_granted") { S.canWrite = false; notice("이 계정은 읽기만 할 수 있어 변경이 저장되지 않았습니다."); render(); }
+  else if (code === "quota_exceeded") notice("저장 공간이 가득 찼습니다. 오래된 항목을 삭제한 뒤 다시 시도해 주세요.");
+  else notice("저장하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+}
+
+function setTab(t) { if (!isTab(t)) t = "confirm"; if (t === S.tab && S.formOpen) return; S.tab = t; S.formOpen = false; S.prefill = null; S.editing = null; S.confirmDel = null; notice(""); render(); }
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
+  try { history.replaceState(null, "", "#" + b.dataset.tab); } catch (_) {}
+  setTab(b.dataset.tab);
+}));
+window.addEventListener("hashchange", () => setTab(location.hash.slice(1)));
+$("q").addEventListener("input", (e) => { S.q = e.target.value; render(); });
+$("addBtn").addEventListener("click", () => { S.formOpen = !S.formOpen; if (!S.formOpen) S.prefill = null; render(); if (S.formOpen) { const first = $("addForm").querySelector("select,input:not([type=hidden]),textarea"); if (first) first.focus(); } });
+$("addForm").addEventListener("submit", addRow);
+
+S.tab = isTab(location.hash.slice(1)) ? location.hash.slice(1) : "confirm";
+render();
+
+function setState(name, st) {
+  S.st[name] = st;
+  if (name === "decisions") { S.st.confirm = st; S.st.review = st; }
+}
+
+/* Notion 연결 — 화면에 보이는 목록이라 watchTool(5분마다 새로 읽기) */
+(async () => {
+  const C = window.claude;
+  if (!C || typeof C.use !== "function") { Q.st = "error"; Q.err = { code: "nomcp" }; render(); return; }
+  try { mcp = await C.use("mcp"); } catch (_) { mcp = null; }
+  if (!mcp) { Q.st = "error"; Q.err = { code: "nomcp" }; render(); return; }
+  render();
+  try {
+    mcp.watchTool(NOTION, NOTION_TOOL, VIEW_INPUT, (ev) => {
+      if (ev.type === "data") onViewResult(ev.result);
+      else onViewError(ev.error);
+    }, { cache: { staleTime: 60000, gcTime: 600000 }, refetchInterval: 300000 });
+  } catch (err) { onViewError(err); }
+})();
+
+(async () => {
+  const C = window.claude;
+  const noDb = () => { for (const t of TABS) S.st[t] = "nodb"; CT.st = "nodb"; render(); };
+  if (!C || typeof C.use !== "function") { noDb(); return; }
+  try { db = await C.use("db"); } catch (_) { db = null; }
+  if (!db) { noDb(); return; }
+  try {
+    const user = await C.use("user");
+    if (user && typeof user.can === "function") { const ok = await user.can("data.write"); if (ok === false) S.canWrite = false; }
+    if (user && typeof user.isOwner === "function") S.isOwner = !!(await user.isOwner());
+  } catch (_) {}
+  /* 컬렉션마다 두 구독을 합친다(2026-11-16 수정): ① 최근 createdAt 순 1000건 ② 확인이 필요한 상태 전부.
+     예전에는 limit(500)이 문서 id 순이라 결정이 500건을 넘자 가장 최근 기록이 빠졌다. */
+  const PENDING = { decisions: ["agent", "review", "reverted"], errors: ["open", "deferred"], requests: ["open", "in_progress", "needs_confirm", "held"] };
+  for (const name of COLLECTIONS) {
+    const timer = setTimeout(() => { if (!S.confirmed[name] && S.st[name] !== "error") { setState(name, "slow"); render(); } }, 10000);
+    const parts = { recent: null, pending: null };
+    const live = { recent: false, pending: false };
+    const apply = () => {
+      const byId = new Map();
+      for (const k of ["recent", "pending"]) for (const r of (parts[k] || [])) byId.set(r.id, r);
+      const docs = [...byId.values()];
+      if (name === "decisions") {
+        S.data.confirm = docs.filter(r => r.rule === true);
+        S.data.review = S.data.confirm.filter(isReview);
+        S.data.decisions = docs.filter(r => r.rule !== true);
+      } else S.data[name] = docs;
+      if (live.recent && live.pending) { S.confirmed[name] = true; clearTimeout(timer); setState(name, "ready"); }
+      else if (S.st[name] === "loading" && parts.recent && parts.pending) setState(name, "ready");
+      render();
+    };
+    const sub = (k, q) => q.onSnapshot((snap) => {
+      parts[k] = snap.docs.map(d => Object.assign({ id: d.id }, d.data()));
+      if (!snap.metadata.fromCache) live[k] = true;
+      apply();
+    }, () => { clearTimeout(timer); setState(name, "error"); render(); });
+    sub("recent", db.collection(name).orderBy("createdAt", "desc").limit(1000));
+    sub("pending", db.collection(name).where("status", "in", PENDING[name]).limit(1000));
+  }
+  const ctTimer = setTimeout(() => { if (CT.st === "loading") { CT.st = "slow"; render(); } }, 10000);
+  db.collection("control").limit(20).onSnapshot((snap) => {
+    CT.auto = null; CT.runner = null; CT.tick = null;
+    for (const d of snap.docs) if (d.id === "auto" || d.id === "runner" || d.id === "tick") CT[d.id] = d.data();
+    clearTimeout(ctTimer); CT.st = "ready"; render();
+  }, () => { clearTimeout(ctTimer); CT.st = "error"; render(); });
+  render();
+})();
+</script>
+
+</body></html>

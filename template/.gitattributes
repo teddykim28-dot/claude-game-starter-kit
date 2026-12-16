@@ -1,0 +1,5 @@
+# Normalize EOL for all files that Git considers text files.
+# (Godot 4 project default: Godot saves text resources with LF.)
+* text=auto eol=lf
+# Windows batch files need CRLF.
+*.cmd text eol=crlf

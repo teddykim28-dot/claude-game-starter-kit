@@ -1,0 +1,37 @@
+# Godot 4
+.godot/
+*.translation
+/android/
+
+# Test-play builds (export_presets.cfg is tracked: the Windows preset holds no secrets.
+# Add an Android preset with keystore passwords only via export_credentials.cfg, never here.)
+/build/*
+!/build/.gdignore
+
+# gdUnit4 테스트 보고서(tools/ui_test.sh)
+/reports/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Claude Code local settings
+.claude/settings.local.json
+
+# /next run coordination (lock, stop marker, last manual prompt)
+.claude/next.lock
+.claude/next.stop
+.claude/next.manual
+.claude/next.chain
+.claude/next.idle
+
+# 세션별 Notion 자동 수락 목록 (notion-auto-toggle.sh, 기기·VM 안에서만 유효)
+.claude/notion-auto.sessions
+.claude/notion-auto.off
+.claude/notion-auto.sessions.tmp.*
+.claude/notion-auto.off.tmp.*
+
+# 다른 AI 도구(Codex)용 로컬 사본 — 저장소에 넣지 않음 (2026-12-16 사용자 결정)
+/.agents/
+/.codex/
+/AGENTS.md

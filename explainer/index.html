@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude 게임 개발 환경</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Noto+Sans+KR:wght@400;600;800&display=swap">
+<style>
+/* VOICE work — a tour of a working setup, shown to a friend
+   IDEA a metro map: the /next loop is the main line, each station drops a stop where its progress shows up
+   PICTURE one thick blue loop line with nine stations; under each, a coloured stop for Notion, artifact or GitHub
+   COLOUR white, line colours blue #0a5cff (loop), red #e6261f (Notion), amber #ffb400 (artifacts/phone), green #00a05a (GitHub), black
+   TYPE Figtree 800 + Noto Sans KR
+   LAYOUT title across the top, map full width beneath; on a phone the map turns vertical */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--ink:light-dark(#111418,#eef1f5);--mute:light-dark(#545c66,#a3acb8);--line:light-dark(#e3e6ea,#262c35);--panel:light-dark(#f6f7f9,#151a21);--blue:light-dark(#0a5cff,#5b8dff);--red:light-dark(#e6261f,#ff6a63);--amber:light-dark(#b37e00,#ffc433);--amberfill:#ffb400;--green:light-dark(#00a05a,#3fd28d)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR","Figtree","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.in{max-width:1240px;margin:0 auto}
+h1{font:800 clamp(32px,5vw,52px)/1.08 "Figtree","Noto Sans KR",sans-serif;letter-spacing:-.02em;margin:0 0 12px;text-wrap:balance}
+h2{font:800 clamp(24px,3vw,32px)/1.15 "Figtree","Noto Sans KR",sans-serif;letter-spacing:-.01em;margin:0 0 8px;text-wrap:balance}
+.lede{font-size:17px;max-width:62ch;margin:0;color:var(--mute)}
+.top{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px 48px;align-items:end}
+.key{display:flex;flex-wrap:wrap;gap:10px 18px;font-size:14px;color:var(--mute);justify-content:flex-end}
+.key span{display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
+.key i{width:22px;height:8px;border-radius:4px;display:inline-block}
+.fig{position:relative;height:440px;margin-top:28px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font-family:"Noto Sans KR","Figtree",sans-serif;paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.sec-sub{color:var(--mute);margin:0 0 24px;max-width:70ch}
+.places{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px}
+.place{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;display:grid;gap:8px;align-content:start}
+.place h3{margin:0;font-size:17px;display:flex;align-items:center;gap:10px}
+.place h3 i{width:14px;height:14px;border-radius:50%;flex:none;border:3px solid currentColor;background:var(--bg)}
+.place p{margin:0;font-size:15px}
+.place .do{color:var(--mute);font-size:14px}
+.place .do b{color:var(--ink);font-weight:600}
+.c-red{color:var(--red)}.c-amber{color:var(--amber)}.c-green{color:var(--green)}.c-blue{color:var(--blue)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--mute);font-weight:600}
+td:first-child{font-weight:600;white-space:nowrap}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px;margin:0;padding:0;list-style:none;counter-reset:s}
+.steps li{counter-increment:s;border-top:6px solid var(--blue);padding-top:12px}
+.steps li::before{content:counter(s);font:800 28px/1 "Figtree",sans-serif;color:var(--blue);display:block;margin-bottom:6px}
+.steps b{display:block;font-size:17px;margin-bottom:4px}
+.steps p{margin:0;color:var(--mute);font-size:15px}
+code{font-family:ui-monospace,Consolas,monospace;font-size:14px;background:var(--panel);border:1px solid var(--line);border-radius:5px;padding:1px 6px;overflow-wrap:anywhere}
+.prompt{margin:22px 0 0;padding:16px 18px;border-left:6px solid var(--amberfill);background:var(--panel);border-radius:0 10px 10px 0;font-size:16px}
+.note{font-size:14px;color:var(--mute);margin:24px 0 0}
+.alt{background:var(--panel)}
+.alt .place{background:var(--bg)}
+@media(max-width:860px){.top{grid-template-columns:minmax(0,1fr)}.key{justify-content:flex-start}}
+@media(max-width:600px){.fig{height:900px}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;white-space:normal;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);font-weight:400;text-align:left;flex:none}}
+@media(prefers-reduced-motion:no-preference){.tok{animation:ride 14s linear infinite}}
+@keyframes ride{from{offset-distance:0%}to{offset-distance:100%}}
+</style>
+</head>
+<body>
+
+<header class="band">
+  <div class="in">
+    <div class="top">
+      <div>
+        <h1>Claude가 혼자 오래 일해도 길을 잃지 않는 게임 개발 환경</h1>
+        <p class="lede">일은 <code>/next</code> 한 줄이 한 바퀴씩 돌리고, 바퀴의 모든 정거장은 정해진 자리에 흔적을 남깁니다. 사람은 PC 앞에 없어도 폰으로 그 자리를 열어 승인하고, 되돌리고, 요청하면 됩니다.</p>
+      </div>
+      <div class="key" aria-label="노선 색">
+        <span><i style="background:var(--blue)"></i>/next 한 바퀴</span>
+        <span><i style="background:var(--red)"></i>Notion</span>
+        <span><i style="background:var(--amberfill)"></i>고정 아티팩트(폰)</span>
+        <span><i style="background:var(--green)"></i>GitHub</span>
+      </div>
+    </div>
+    <div class="fig" id="map" role="img" aria-label="/next 한 바퀴의 정거장 아홉 개와, 정거장마다 진행이 남는 자리를 그린 노선도"><svg id="mapsvg"></svg></div>
+  </div>
+</header>
+
+<section class="band alt">
+  <div class="in">
+    <h2>중간 과정은 이 자리들에 쌓입니다</h2>
+    <p class="sec-sub">아티팩트는 claude.ai 사이드바에 고정해 두어 폰에서 바로 엽니다. 다만 게임 규칙의 기준은 언제나 Notion '게임 흐름'이고, 아래 화면들은 진행을 보고 손대는 창입니다.</p>
+    <div class="places" id="places"></div>
+  </div>
+</section>
+
+<section class="band">
+  <div class="in">
+    <h2>무엇이 무엇과 연결되나</h2>
+    <p class="sec-sub">연결은 처음 한 번만 해 두면 됩니다. 가입·로그인·권한 허용만 사람이 직접 누르고, 나머지는 시작 꾸러미를 읽은 Claude가 합니다.</p>
+    <div class="scroll"><table class="stack" id="links"><thead><tr><th>연결</th><th>오가는 것</th><th>설정하는 곳</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+
+<section class="band alt">
+  <div class="in">
+    <h2>내 게임으로 시작하려면</h2>
+    <p class="sec-sub">시작 꾸러미(<code>starter-kit.zip</code>)에는 규칙 문서, 하위 에이전트 4명, <code>/next</code> 스킬, 훅, 도구, 예약 작업 3개, 아티팩트 원본 5개, Notion 뼈대가 들어 있습니다. 게임 내용은 비어 있어 내 게임으로 채웁니다.</p>
+    <ol class="steps">
+      <li><b>준비</b><p>claude.ai 유료 플랜, Claude 데스크톱 앱(Windows), 폰 Claude 앱, GitHub·Notion 계정.</p></li>
+      <li><b>꾸러미 열기</b><p>압축을 풀고 데스크톱 앱의 Code 탭에서 <code>starter-kit</code> 폴더를 엽니다.</p></li>
+      <li><b>Claude에게 맡기기</b><p>아래 한 줄을 입력하면 Claude가 설치·연결·저장소·Notion·아티팩트 게시를 차례로 안내하며 진행합니다.</p></li>
+      <li><b>첫 바퀴</b><p>기획을 말하고 <code>/next spec</code> → <code>/next</code>로 첫 기능 하나를 검증 완료까지 돌려 봅니다.</p></li>
+    </ol>
+    <p class="prompt">ENVIRONMENT.md와 SETUP-GUIDE.md를 읽고 1단계부터 같이 진행해줘. 나는 Claude를 처음 써 봐.</p>
+    <p class="note">엔진은 Godot 4.7.2(GDScript) 기준입니다. 첫 버전은 그림·소리 없이 도형과 글자로 규칙부터 확인합니다.</p>
+  </div>
+</section>
+
+<script>
+{
+const STA = [
+  {n:"기획 대화", w:"Notion 게임 흐름", c:"red"},
+  {n:"명세 쓰기", w:"시스템 명세 DB", c:"red"},
+  {n:"명세 검토", w:"검토 결과·상태", c:"red"},
+  {n:"잠정 채택", w:"작업 기록 · 사후 확인", c:"amber"},
+  {n:"구현", w:"ID별 브랜치", c:"green"},
+  {n:"리뷰·테스트", w:"작업 기록 · 오류", c:"amber"},
+  {n:"병합·태그", w:"verified 태그 · APK", c:"green"},
+  {n:"기록", w:"[개발] 페이지 · 보드 사본", c:"red"},
+  {n:"폰에서 확인", w:"승인 · 되돌림 · 요청", c:"amber"}
+];
+const PLACES = [
+  {c:"amber", t:"작업 기록 · 사후 확인", s:"Claude가 묻지 않고 추천안으로 진행한 게임 규칙. 선택지마다 '고르면 게임에서' 무엇이 달라지는지와 지금 들어간 안이 보입니다.", d:"<b>승인</b>, 또는 <b>재검토·되돌림</b>과 메모에 원하는 안"},
+  {c:"amber", t:"작업 기록 · 다음 할 일", s:"Notion '진행 중' 보기를 그대로 읽어 진행 중·구현 대기·명세 단계 기능과 대기 요청을 보여 줍니다.", d:"보기만"},
+  {c:"amber", t:"작업 기록 · 자동 운전", s:"지금 도는 /next의 기능·단계·브랜치·기기와 마지막 예약 확인 결과.", d:"<b>자동 켜기</b> / <b>수동으로</b>"},
+  {c:"amber", t:"작업 기록 · 요청", s:"내가 남긴 핫픽스·재작업 지시와 처리 결과, 들어간 빌드 번호.", d:"<b>요청 쓰기</b> — \"이 버튼 크기 키워줘\""},
+  {c:"amber", t:"화면 시안 모음", s:"구현 전 화면 예시를 화면마다 탭 하나로 모은 페이지. '한눈에' 탭에 최신 상태와 지금 게임 캡처가 있고, 고칠 때마다 같은 페이지에 새 버전이 올라옵니다.", d:"보고 댓글이나 요청"},
+  {c:"amber", t:"테스트 리포트 추적", s:"폰으로 해 보며 남긴 버그·개선이 접수 → 분류 → 수정 중 → 수정 완료 → 빌드 반영으로 넘어갑니다. 예약 작업이 30분마다 한 건씩 맡아 고칩니다.", d:"한 칸에 여러 건 써도 됨(사진 첨부) → 새 빌드에서 <b>확인됨</b> 또는 <b>다시 열기</b>"},
+  {c:"amber", t:"화면 구도 보드 · 도감", s:"화면 목록과 흐름도, 내가 그린 배치, 능력치·확률 수치표.", d:"그리거나 칸을 고치고 <b>반영 요청</b>"},
+  {c:"red", t:"Notion 시스템 명세 DB", s:"기능마다 명세 한 장과 상태(초안 → 명세 검토 → 구현 준비 → 구현 중 → 코드 리뷰 → 검증 완료).", d:"기획 대화로 바꾸고 싶은 것 말하기"},
+  {c:"red", t:"Notion [개발] 페이지", s:"기능별 진행 내용(날짜·커밋)과 다른 기능과 겹치거나 어긋나는 곳 점검 결과.", d:"읽기"},
+  {c:"green", t:"GitHub Releases", s:"main이 바뀔 때마다 만들어지는 안드로이드 APK.", d:"폰에 설치해 직접 해 보기"}
+];
+const LINKS = [
+  ["Claude ↔ Notion","명세 읽기·쓰기, 상태 전환, 개발 기록","claude.ai 설정 → 커넥터 → Notion"],
+  ["Claude ↔ GitHub","기능별 브랜치·병합·태그, 클라우드 세션의 저장소","gh auth login, claude.ai/code의 GitHub 앱"],
+  ["Claude ↔ 아티팩트","결정·오류·요청 기록, 보드·도감 사본 갱신","처음 게시할 때 사이드바에 고정"],
+  ["작업 기록 → Notion","'다음 할 일' 탭이 '진행 중' 보기를 직접 읽음","작업 기록에서 Notion 읽기 한 번 허용"],
+  ["GitHub → 폰","main 변경마다 APK를 Releases에 올림","GitHub Actions 작업 파일과 키 저장소 비밀값"],
+  ["PC ↔ 폰","PC에서 도는 세션을 폰에서 보고 이어 말하기","데스크톱 앱 원격 제어"],
+  ["예약 작업 → 저장소","15분마다 /next, 30분마다 버그 리포트 한 건. 같은 잠금을 써서 한 번에 하나만 저장소를 바꿈","데스크톱 앱 예약 작업(익숙해진 뒤)"]
+];
+const esc = v => String(v).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+document.getElementById("places").innerHTML = PLACES.map(p => `<article class="place"><h3 class="c-${p.c}"><i></i><span style="color:var(--ink)">${esc(p.t)}</span></h3><p>${esc(p.s)}</p><p class="do">할 일: ${p.d}</p></article>`).join("");
+document.querySelector("#links tbody").innerHTML = LINKS.map(r => `<tr><td data-l="연결">${esc(r[0])}</td><td data-l="오가는 것">${esc(r[1])}</td><td data-l="설정하는 곳">${esc(r[2])}</td></tr>`).join("");
+
+const box = document.getElementById("map"), s = document.getElementById("mapsvg");
+const col = c => `var(--${c})`;
+const draw = () => {
+  const W = box.clientWidth, H = box.clientHeight, n = STA.length;
+  let out = "";
+  if (W >= 600) {
+    const L = 40, R = W - 40, y = 150, step = (R - L) / (n - 1), lw = 14, r = 13;
+    const bot = H - 30;
+    // return line: from last station down and back to the first along the bottom
+    out += `<path d="M${R} ${y} V${bot - 24} Q${R} ${bot} ${R - 24} ${bot} H${L + 24} Q${L} ${bot} ${L} ${bot - 24} V${y}" fill="none" stroke="var(--blue)" stroke-width="${lw}" stroke-opacity=".28" stroke-linecap="round"/>`;
+    out += `<text x="${W / 2}" y="${bot - 14}" text-anchor="middle" font-size="14" fill="var(--mute)">승인·되돌림·요청은 다음 /next가 먼저 반영하고 다시 한 바퀴</text>`;
+    out += `<line x1="${L}" y1="${y}" x2="${R}" y2="${y}" stroke="var(--blue)" stroke-width="${lw}" stroke-linecap="round"/>`;
+    const short = W < 1000;
+    STA.forEach((p, i) => {
+      const x = L + i * step, up = i % 2 === 0;
+      const ty = up ? y - 38 : y - 38;
+      const sy = y + 70 + (i % 2) * 70;
+      out += `<line x1="${x}" y1="${y}" x2="${x}" y2="${sy}" stroke="${col(p.c)}" stroke-width="6" stroke-linecap="round"/>`;
+      out += `<circle cx="${x}" cy="${sy}" r="9" fill="var(--bg)" stroke="${col(p.c)}" stroke-width="5"/>`;
+      const anchor = i === 0 ? "start" : i === n - 1 ? "end" : "middle";
+      const lx = i === 0 ? x - 8 : i === n - 1 ? x + 8 : x;
+      const wt = short && p.w.includes(" · ") ? p.w.split(" · ") : [p.w];
+      wt.forEach((t, k) => { out += `<text x="${lx}" y="${sy + 30 + k * 18}" text-anchor="${anchor}" font-size="14" fill="var(--ink)">${esc(t)}</text>`; });
+      out += `<circle cx="${x}" cy="${y}" r="${r}" fill="var(--bg)" stroke="var(--ink)" stroke-width="5"/>`;
+      out += `<text x="${lx}" y="${ty}" text-anchor="${anchor}" font-size="${short ? 14 : 16}" font-weight="800" fill="var(--ink)">${esc(p.n)}</text>`;
+      out += `<text x="${lx}" y="${ty - 22}" text-anchor="${anchor}" font-size="13" fill="var(--blue)" font-weight="600">${i + 1}</text>`;
+    });
+    out += `<circle class="tok" r="7" fill="var(--amberfill)" stroke="var(--ink)" stroke-width="2" style="offset-path:path('M${L} ${y} H${R} V${bot - 24} Q${R} ${bot} ${R - 24} ${bot} H${L + 24} Q${L} ${bot} ${L} ${bot - 24} V${y}')"/>`;
+  } else {
+    const x = 34, T = 28, B = H - 40, step = (B - T) / (n - 1);
+    out += `<path d="M${x} ${T} V${B}" stroke="var(--blue)" stroke-width="12" stroke-linecap="round"/>`;
+    out += `<path d="M${x} ${B} q-22 0 -22 -22 V${T + 22} q0 -22 22 -22" fill="none" stroke="var(--blue)" stroke-opacity=".28" stroke-width="6"/>`;
+    STA.forEach((p, i) => {
+      const y = T + i * step;
+      out += `<circle cx="${x}" cy="${y}" r="11" fill="var(--bg)" stroke="var(--ink)" stroke-width="4"/>`;
+      out += `<text x="${x + 26}" y="${y - 4}" font-size="16" font-weight="800" fill="var(--ink)">${i + 1}. ${esc(p.n)}</text>`;
+      out += `<circle cx="${x + 34}" cy="${y + 20}" r="6" fill="var(--bg)" stroke="${col(p.c)}" stroke-width="4"/>`;
+      out += `<text x="${x + 48}" y="${y + 25}" font-size="14" fill="var(--ink)">${esc(p.w)}</text>`;
+    });
+  }
+  s.innerHTML = out;
+};
+const ro = new ResizeObserver(draw);
+ro.observe(box);
+draw();
+}
+</script>
+</body>
+</html>

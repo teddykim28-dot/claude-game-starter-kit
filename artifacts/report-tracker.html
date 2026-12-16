@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>테스트 리포트 추적</title>
+<meta name="claude:search" content="빌드를 받아 테스트하면서 찾은 문제를 사진과 함께 남기면 여러 건이 건별로 나뉘고, 건마다 접수부터 수정·빌드 반영·확인까지 어디까지 왔는지 보는 추적 페이지. 리포트는 빌드 버전별로 묶여 보이고, 여섯 칸 진행 표시로 단계를 한눈에 본다. 버그 트래커, QA 체크리스트, 이슈 보드와 비슷하다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 작업용 — 차분하고 빠르게 읽히는 점검표, 장식 없음
+   IDEA: 비행 전 점검 기록지 — 건마다 여섯 칸 항로(접수→확인)를 따라 불이 켜진다
+   PICTURE: 버전별로 묶인 리포트 목록과 각 줄의 여섯 칸 진행 트랙 자체
+   COLOUR and TYPE: 흰 바탕·짙은 잉크, 별빛 파랑 띠 하나, 버그 코랄, 내 차례 자홍, 완료 초록 / IBM Plex Sans KR
+   LAYOUT: 파란 띠에 제목과 다섯 숫자 → 필터 줄 → 새 리포트 → 버전 묶음 */
+:root{color-scheme:light dark;
+--bg:light-dark(#f5f6fb,#0e1020);--card:light-dark(#fff,#171a2d);--ink:light-dark(#161a2c,#e8eaf5);--mut:light-dark(#5a6080,#9ba1bf);
+--line:light-dark(#e1e4ef,#2a2e48);--blue:light-dark(#2f4ff0,#3a56f0);--blueink:light-dark(#2f4ff0,#93a4ff);
+--coral:light-dark(#d93a43,#ff7a80);--me:light-dark(#b52f8f,#f07ccf);--ok:light-dark(#1b8a57,#5fd39b);--soft:light-dark(#eef1ff,#1d2240)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,4vw,48px) max(5vw,16px)}
+.wrap{max-width:1040px;margin:0 auto}
+header{background:var(--blue);color:#fff}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.08;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;opacity:.85;font-size:15px}
+.tiles{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-top:22px}
+.tile{background:rgba(255,255,255,.12);border-radius:12px;padding:12px 14px;border:0;color:#fff;font:inherit;text-align:left;cursor:pointer;min-height:44px}
+.tile b{display:block;font-size:clamp(24px,4vw,34px);line-height:1.1}
+.tile span{font-size:13px;opacity:.9}
+.tile.on{background:#fff;color:var(--blue)}
+.tile.hot b{color:#ffd0ea}.tile.on.hot b{color:var(--me)}
+@media(max-width:600px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+main{padding-top:18px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:14px}
+.bar input{flex:1 1 200px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+textarea{min-height:96px;resize:vertical}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.pri{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+button.me{background:var(--me);border-color:var(--me);color:#fff;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,.tile:focus-visible,summary:focus-visible{outline:3px solid var(--blueink);outline-offset:2px}
+.new{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-bottom:22px}
+.new summary{padding:12px 16px;font-weight:600;cursor:pointer;min-height:44px;list-style:none;display:flex;align-items:center;gap:8px}
+.new summary::-webkit-details-marker{display:none}
+.new summary::before{content:"+";font-size:22px;color:var(--blueink);width:20px}
+.new[open] summary::before{content:"–"}
+form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0 16px 16px}
+form .full{grid-column:1/-1}
+label{font-size:13px;color:var(--mut);display:grid;gap:4px}
+@media(max-width:600px){form{grid-template-columns:minmax(0,1fr)}}
+.ver{margin:0 0 26px}
+.vh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;border-bottom:2px solid var(--ink);padding-bottom:6px;margin-bottom:4px}
+.vh h2{font-size:24px;margin:0;line-height:1.2}
+.vh .m{color:var(--mut);font-size:14px}
+.vh .c{margin-left:auto;font-size:14px;white-space:nowrap}
+.retest{background:var(--soft);border-radius:10px;padding:8px 12px;font-size:14px;margin:8px 0}
+.retest b{color:var(--me)}
+.row{border-bottom:1px solid var(--line)}
+.rh{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 14px;align-items:center;padding:12px 4px;cursor:pointer;width:100%;background:none;border:0;text-align:left;min-height:56px;border-radius:0;font-size:16px}
+.rh:hover{background:var(--soft)}
+.t{font-weight:600;overflow-wrap:anywhere}
+.meta{font-size:13px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 10px;grid-column:1}
+.chip{font-size:12px;padding:1px 8px;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+.k-버그{color:var(--coral)}.k-개선{color:var(--blueink)}.k-기타{color:var(--mut)}
+.s-높음{color:var(--coral);font-weight:600}
+.trk{grid-column:2;grid-row:1/3;display:grid;justify-items:end;gap:4px}
+.dots{display:flex;align-items:center}
+.dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--line);background:var(--card);display:block}
+.dots u{width:12px;height:2px;background:var(--line);display:block}
+.dots i.d{background:var(--blueink);border-color:var(--blueink)}.dots u.d{background:var(--blueink)}
+.dots i.now{background:var(--card);border-color:var(--blueink);box-shadow:0 0 0 3px color-mix(in srgb,var(--blueink) 30%,transparent)}
+.dots.fin i.d,.dots.fin u.d{background:var(--ok);border-color:var(--ok)}
+.dots.mine i.now{border-color:var(--me);box-shadow:0 0 0 3px color-mix(in srgb,var(--me) 30%,transparent)}
+.dots.held{opacity:.45}
+.sl{font-size:13px;font-weight:600;white-space:nowrap}
+.sl.me{color:var(--me)}.sl.ok{color:var(--ok)}.sl.hold{color:var(--mut)}
+@media(max-width:600px){.rh{grid-template-columns:minmax(0,1fr)}.trk{grid-column:1;grid-row:auto;justify-items:start;grid-auto-flow:column;align-items:center;gap:10px}}
+.det{padding:4px 4px 16px;display:grid;gap:12px}
+.det .body{white-space:pre-wrap;overflow-wrap:anywhere}
+.kv{display:grid;grid-template-columns:7em minmax(0,1fr);gap:4px 10px;font-size:14px}
+.kv dt{color:var(--mut)}.kv dd{margin:0;overflow-wrap:anywhere}
+.note{border-left:3px solid var(--blueink);padding:4px 12px;font-size:15px;white-space:pre-wrap}
+ol.log{list-style:none;margin:0;padding:0;font-size:14px;border-left:2px solid var(--line)}
+ol.log li{padding:2px 0 6px 14px;position:relative}
+ol.log li::before{content:"";position:absolute;left:-6px;top:9px;width:10px;height:10px;border-radius:50%;background:var(--line)}
+ol.log time{color:var(--mut);white-space:nowrap;margin-right:8px}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.empty,.msg{color:var(--mut);padding:24px 4px;text-align:center}
+.legend{font-size:13px;color:var(--mut);display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 18px}
+footer{color:var(--mut);font-size:13px}
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.th{position:relative;width:84px;height:84px;border-radius:10px;overflow:hidden;border:1px solid var(--line);background:var(--soft);flex:none}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.th button{position:absolute;top:2px;right:2px;min-height:28px;width:28px;padding:0;border-radius:50%;font-size:15px;background:rgba(0,0,0,.6);color:#fff;border:0}
+.th.off{opacity:.3}.th.tog{cursor:pointer;padding:0}
+a.th{display:block}
+.pick{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:10px;border:1px dashed var(--blueink);color:var(--blueink);font-size:15px;cursor:pointer;font-weight:600}
+.pick input{position:absolute;width:1px;height:1px;opacity:0}
+.pick:focus-within{outline:3px solid var(--blueink);outline-offset:2px}
+#split{background:var(--card);border:2px solid var(--blueink);border-radius:14px;padding:16px;margin:-10px 0 22px;display:grid;gap:12px}
+#split h3{margin:0;font-size:18px}
+.sp{border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) 7em 7em auto;gap:8px;align-items:end}
+.sp .full{grid-column:1/-1}
+@media(max-width:600px){.sp{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.sp .ti{grid-column:1/-1}}
+.chip.b{color:var(--me)}
+@media(prefers-reduced-motion:no-preference){.det{animation:op .18s ease-out}@keyframes op{from{opacity:0;transform:translateY(-4px)}}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>테스트 리포트 추적</h1>
+<p id="sub">빌드에서 찾은 문제를 남기면 건마다 수정·빌드 반영까지 따라갑니다.</p>
+<div class="tiles" id="tiles"></div>
+</div></header>
+<main class="band"><div class="wrap">
+<details class="new" id="newBox"><summary>새 리포트 남기기</summary>
+<form id="f" autocomplete="off">
+<label>빌드 버전<select id="fVer"></select></label>
+<label class="full">무엇을 봤나요 — 여러 가지를 한꺼번에 써도 건별로 나눠 드립니다<textarea id="fBody" maxlength="8000" placeholder="예: 사냥 화면에서 뒤로 가기를 누르면 멈춤. 상점 가격 글자가 잘려 보임. 동료 이름이 두 줄로 나옴"></textarea></label>
+<div class="full"><label class="pick" id="fPick" hidden>사진 추가<input id="fPh" type="file" accept="image/*" multiple></label><div class="thumbs" id="fThumbs"></div></div>
+<div class="full acts"><button class="pri" type="submit" id="fSave">건별로 나눠 보기</button><button type="button" id="fOne">나누지 않고 한 건으로 저장</button><span id="fMsg" class="meta"></span></div>
+</form></details>
+<div id="split" hidden></div>
+<div class="bar"><input id="q" type="search" placeholder="제목·내용·ID 검색"></div>
+<p class="legend"><span>진행 칸: 접수 → 분류 → 수정 중 → 수정 완료(main) → 빌드 반영 → 확인 완료</span><span>자홍색 = 새 빌드에서 내가 확인할 차례</span></p>
+<div id="list"><p class="msg">불러오는 중…</p></div>
+<footer><p>리포트는 노트북 예약 작업(30분마다, 매시 7분·37분)이 한 번에 한 건씩 맡아 처리하고 단계를 바꿉니다. main에 병합된 수정은 새 APK가 나오면 ‘빌드 반영’으로 바뀝니다. ‘빌드 반영’이 되면 새 빌드에서 확인 버튼을 누르면 닫히고(완료 칸으로 이동), ‘빌드 반영’이 되면 새 빌드에서 확인 버튼을 누르면 닫힙니다. 아직 문제가 있으면 ‘다시 열기’로 되돌립니다.</p></footer>
+</div></main>
+<script>
+{
+const ST=[['new','접수'],['triage','분류'],['fixing','수정 중'],['fixed','수정 완료'],['built','빌드 반영'],['done','확인 완료']];
+const SI=Object.fromEntries(ST.map((s,i)=>[s[0],i])),SL=Object.fromEntries(ST);
+const FIL=[['wait','접수 대기',r=>!r.hold&&r.stage==='new'],['dev','개발 진행',r=>!r.hold&&['triage','fixing','fixed'].includes(r.stage)],['me','내 확인 차례',r=>!r.hold&&r.stage==='built',1],['done','완료',r=>!r.hold&&r.stage==='done'],['hold','보류·제외',r=>!!r.hold]];
+let reports=[],builds=[],filter='open',openId=new Set(),db=null,assets=null,sample=null,delArm=null,pend=[],items=[];
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const kst=()=>new Date(Date.now()+9*36e5).toISOString().slice(0,16).replace('T',' ');
+const vnum=v=>{const p=String(v||'').split('.').map(x=>parseInt(x)||0);return (p[0]||0)*1e6+(p[1]||0)*1e3+(p[2]||0)};
+const isOpen=r=>!r.hold&&r.stage!=='done';
+function tiles(){
+  const t=FIL.map(([k,l,fn,hot])=>{const n=reports.filter(fn).length;return `<button class="tile${filter===k?' on':''}${hot&&n?' hot':''}" data-f="${k}"><b>${n}</b><span>${l}</span></button>`}).join('');
+  $('#tiles').innerHTML=t;
+  const o=reports.filter(isOpen).length;
+  $('#sub').textContent=filter==='open'?`열린 리포트 ${o}건 · 숫자를 누르면 그 단계만, 다시 누르면 열린 것 전체`:`${FIL.find(f=>f[0]===filter)[1]}만 보는 중 · 같은 숫자를 다시 누르면 열린 것 전체`;
+}
+function dots(r){
+  const i=SI[r.stage]??0,fin=r.stage==='done',cls=r.hold?'held':fin?'fin':r.stage==='built'?'mine':'';
+  return `<span class="dots ${cls}" aria-hidden="true">`+ST.map((s,j)=>(j?`<u class="${j<=i?'d':''}"></u>`:'')+`<i class="${j<i||fin?'d':j===i?'now':''}"></i>`).join('')+'</span>';
+}
+function label(r){
+  if(r.hold)return `<span class="sl hold">${esc(r.hold)}</span>`;
+  const c=r.stage==='built'?'me':r.stage==='done'?'ok':'';
+  return `<span class="sl ${c}">${esc(SL[r.stage]||r.stage)}${r.stage==='built'&&r.fixedVer?' · '+esc(r.fixedVer)+'에서 확인':''}</span>`;
+}
+function row(r){
+  const o=openId.has(r.id);
+  let h=`<div class="row"><button class="rh" data-o="${esc(r.id)}" aria-expanded="${o}"><span class="t">${esc(r.title)}</span>
+<span class="trk">${dots(r)}${label(r)}</span>
+<span class="meta"><span class="chip k-${esc(r.kind)}">${esc(r.kind)}</span><span class="s-${esc(r.sev)}">심각도 ${esc(r.sev)}</span>${r.sysId?`<span>${esc(r.sysId)}</span>`:''}${r.session&&isOpen(r)?`<span>처리 세션: ${esc(r.session)}</span>`:''}${r.batch?'<span class="chip b">나누기 대기</span>':''}${(r.photos||[]).length?`<span>사진 ${(r.photos||[]).length}</span>`:''}${r.reopen?`<span>다시 열림 ${esc(r.reopen)}회</span>`:''}<span>${esc(r.id)}</span></span></button>`;
+  if(o){
+    const log=(r.log||[]).slice().reverse().map(l=>`<li><time>${esc(l.t)}</time><b>${esc(l.by)}</b> ${esc(l.msg)}</li>`).join('');
+    h+=`<div class="det">${r.body?`<div class="body">${esc(r.body)}</div>`:''}
+${(r.photos||[]).length?`<div class="thumbs">${r.photos.map(id=>`<a class="th" href="/_blob/${encodeURIComponent(id)}" target="_blank" rel="noopener"><img src="/_blob/${encodeURIComponent(id)}" alt="첨부 사진" loading="lazy"></a>`).join('')}</div>`:''}
+${r.note?`<div class="note">${esc(r.note)}</div>`:''}
+<dl class="kv"><dt>남긴 빌드</dt><dd>${esc(r.ver)}</dd><dt>남긴 시각</dt><dd>${esc(r.created)} KST</dd>${r.sysId?`<dt>시스템 ID</dt><dd>${esc(r.sysId)}</dd>`:''}${r.session?`<dt>처리 세션</dt><dd>${esc(r.session)}</dd>`:''}${r.commits?`<dt>수정 커밋</dt><dd>${esc(r.commits)}</dd>`:''}<dt>반영 빌드</dt><dd>${r.fixedVer?esc(r.fixedVer):'아직 없음'}</dd></dl>
+${log?`<ol class="log">${log}</ol>`:''}<div class="acts">`;
+    if(r.stage==='built'&&!r.hold)h+=`<button class="me" data-a="ok" data-id="${esc(r.id)}">${r.fixedVer?esc(r.fixedVer)+'에서 ':''}확인됨 — 닫기</button>`;
+    if(r.stage==='built'||r.stage==='done')h+=`<button data-a="re" data-id="${esc(r.id)}">아직 문제 있음 — 다시 열기</button>`;
+    if(assets&&r.stage!=='done')h+=`<label class="pick">사진 추가<input type="file" accept="image/*" multiple data-add="${esc(r.id)}"></label>`;
+    if(r.stage==='new'&&!r.hold)h+=`<button data-a="del" data-id="${esc(r.id)}">${delArm===r.id?'정말 지우기':'지우기'}</button>`;
+    h+=`</div><div class="acts" id="re-${esc(r.id)}" hidden><textarea placeholder="어떤 점이 아직 그런지 (새 빌드 번호 포함)"></textarea><button class="pri" data-a="re2" data-id="${esc(r.id)}">다시 열기 저장</button></div></div>`;
+  }
+  return h+'</div>';
+}
+function render(){
+  tiles();
+  const q=$('#q').value.trim().toLowerCase();
+  const fn=filter==='open'?isOpen:FIL.find(f=>f[0]===filter)[2];
+  const vis=reports.filter(fn).filter(r=>!q||[r.title,r.body,r.id,r.sysId,r.note].join(' ').toLowerCase().includes(q));
+  const vers=[...new Set([...vis.map(r=>r.ver),...(filter==='open'&&!q&&builds[0]?[builds[0].ver]:[])])].sort((a,b)=>vnum(b)-vnum(a));
+  if(!vers.length){$('#list').innerHTML=`<p class="empty">${reports.length?'여기에 해당하는 리포트가 없습니다.':'아직 리포트가 없습니다. 빌드를 받아 테스트하고 위의 ‘새 리포트 남기기’로 남겨 주세요.'}</p>`;return}
+  $('#list').innerHTML=vers.map(v=>{
+    const b=builds.find(x=>x.ver===v),rs=vis.filter(r=>r.ver===v).sort((x,y)=>(SI[x.stage]-SI[y.stage])||(y.ts-x.ts));
+    const all=reports.filter(r=>r.ver===v),op=all.filter(isOpen).length;
+    const fixedHere=reports.filter(r=>r.fixedVer===v&&r.stage==='built'&&!r.hold);
+    return `<section class="ver"><div class="vh"><h2>${esc(v)}</h2><span class="m">${b?esc(b.date)+' · '+esc(b.commit):'빌드 정보 없음'}</span><span class="c">리포트 ${all.length} · 열림 ${op}</span></div>
+${fixedHere.length?`<div class="retest">이 빌드에서 확인할 수정 <b>${fixedHere.length}건</b>: ${fixedHere.map(r=>esc(r.title)).join(' · ')}</div>`:''}
+${rs.map(row).join('')||'<p class="empty">이 빌드에 남긴 리포트 없음</p>'}</section>`}).join('');
+}
+function fillVer(){
+  const s=$('#fVer'),cur=s.value;
+  s.innerHTML=builds.map(b=>`<option>${esc(b.ver)}</option>`).join('')||'<option>버전 모름</option>';
+  if(cur&&builds.some(b=>b.ver===cur))s.value=cur;
+}
+document.addEventListener('click',async e=>{
+  const t=e.target.closest('[data-f],[data-o],[data-a]');if(!t)return;
+  if(t.dataset.f){filter=filter===t.dataset.f?'open':t.dataset.f;render();return}
+  if(t.dataset.o){const id=t.dataset.o;openId.has(id)?openId.delete(id):openId.add(id);delArm=null;render();return}
+  const r=reports.find(x=>x.id===t.dataset.id);if(!r||!db)return;
+  const a=t.dataset.a,log=[...(r.log||[])],now=kst();
+  try{
+    if(a==='ok'){t.disabled=true;await db.collection('reports').doc(r.id).update({stage:'done',updated:now,log:[...log,{t:now,by:'나',msg:`${r.fixedVer||'새 빌드'}에서 확인됨 — 닫음`}]})}
+    if(a==='re'){const p=document.getElementById('re-'+r.id);p.hidden=false;p.querySelector('textarea').focus()}
+    if(a==='re2'){const m=document.getElementById('re-'+r.id).querySelector('textarea').value.trim();t.disabled=true;
+      await db.collection('reports').doc(r.id).update({stage:'new',reopen:(r.reopen||0)+1,updated:now,log:[...log,{t:now,by:'나',msg:'다시 열기'+(m?': '+m:'')}]})}
+    if(a==='del'){if(delArm!==r.id){delArm=r.id;render();return}delArm=null;await db.collection('reports').doc(r.id).delete()}
+  }catch(err){t.disabled=false;alertMsg('저장하지 못했습니다: '+(err&&err.message||err))}
+});
+function alertMsg(m){$('#fMsg').textContent=m;$('#newBox').open=true}
+$('#q').addEventListener('input',render);
+const PROMPT=`너는 모바일 게임(__GAME_NAME__) 플레이 테스트 메모를 리포트로 정리한다. 아래 메모를 서로 다른 문제·요청 단위로 나눈다. 같은 문제를 말하는 문장은 한 건으로 합치고, 메모에 없는 내용은 지어내지 않는다.
+각 건: title(한국어 40자 이내, 어디서 무엇이 어떻게), body(사용자 문장을 거의 그대로, 재현 순서가 있으면 포함), kind("버그"|"개선"|"기타"), sev("높음"=강제 종료·진행 불가·저장 손상, "낮음"=문구·사소한 표시, 그 밖 "보통"), photos(이 건에 해당하는 사진 번호 배열, 0부터; 관련 없으면 []).
+사진이 N장 붙어 있으면 번호는 붙은 순서다. 메모가 비어 있으면 사진만 보고 건을 만든다.
+{"items":[...]} 형식의 JSON만 답한다.
+사진 수: `;
+const KINDS=['버그','개선','기타'],SEVS=['높음','보통','낮음'];
+async function shrink(f){
+  try{const bm=await createImageBitmap(f),k=Math.min(1,1600/Math.max(bm.width,bm.height)),c=document.createElement('canvas');
+    c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+    return await new Promise(r=>c.toBlob(b=>r(b||f),'image/jpeg',.85))}catch(e){return f}
+}
+function thumbs(){$('#fThumbs').innerHTML=pend.map((p,i)=>`<span class="th"><img src="${p.url}" alt="사진 ${i+1}"><button type="button" data-rm="${i}" aria-label="사진 ${i+1} 빼기">×</button></span>`).join('')}
+$('#fPh').addEventListener('change',async e=>{for(const f of e.target.files){const b=await shrink(f);pend.push({blob:b,url:URL.createObjectURL(b),id:null})}e.target.value='';thumbs()});
+$('#fThumbs').addEventListener('click',e=>{const b=e.target.closest('[data-rm]');if(!b)return;const i=+b.dataset.rm;URL.revokeObjectURL(pend[i].url);pend.splice(i,1);thumbs()});
+async function up(i){const p=pend[i];if(!p.id){if(!assets)throw new Error('사진 저장을 쓸 수 없습니다');p.id=(await assets.upload(p.blob)).id}return p.id}
+function newDoc(o){const now=kst();return Object.assign({id:'r-'+now.slice(2,10).replace(/-/g,'')+'-'+Math.random().toString(36).slice(2,6),ver:$('#fVer').value,kind:'버그',sev:'보통',title:'',body:'',photos:[],batch:false,stage:'new',hold:'',sysId:'',session:'',commits:'',mergeCommit:'',fixedVer:'',note:'',reopen:0,created:now,updated:now,ts:Date.now(),log:[{t:now,by:'나',msg:'리포트 남김'}]},o)}
+function resetForm(m){$('#fBody').value='';pend.forEach(p=>URL.revokeObjectURL(p.url));pend=[];thumbs();items=[];$('#split').hidden=true;$('#fMsg').textContent=m}
+async function saveDocs(docs){for(const d of docs){await db.collection('reports').doc(d.id).set(d);openId.add(d.id)}}
+async function saveOne(batch){
+  const body=$('#fBody').value.trim();if(!body&&!pend.length){$('#fMsg').textContent='내용이나 사진을 넣어 주세요.';return}
+  $('#fSave').disabled=$('#fOne').disabled=true;$('#fMsg').textContent='저장하는 중…';
+  try{const ph=[];for(let i=0;i<pend.length;i++)ph.push(await up(i));
+    const t=(body.split(/\n|[.。!?]\s/)[0]||'사진 리포트').slice(0,40);
+    await saveDocs([newDoc({title:batch?'[나누기 대기] '+t:t,body,photos:ph,batch,kind:batch?'기타':'버그'})]);
+    resetForm(batch?'저장했습니다 — 처리 세션이 건별로 나눠 접수합니다.':'저장했습니다 — 다음 처리 때 맡습니다.')}
+  catch(err){$('#fMsg').textContent='저장하지 못했습니다: '+(err&&err.message||err)}
+  $('#fSave').disabled=$('#fOne').disabled=false;
+}
+function renderSplit(){
+  const box=$('#split');box.hidden=false;
+  box.innerHTML=`<h3>${items.length}건으로 나눴습니다 — 고칠 곳이 있으면 고친 뒤 저장하세요</h3>`+items.map((it,i)=>`<div class="sp" data-i="${i}">
+<label class="ti">제목<input data-k="title" value="${esc(it.title)}" maxlength="120"></label>
+<label>종류<select data-k="kind">${KINDS.map(k=>`<option${k===it.kind?' selected':''}>${k}</option>`).join('')}</select></label>
+<label>심각도<select data-k="sev">${SEVS.map(k=>`<option${k===it.sev?' selected':''}>${k}</option>`).join('')}</select></label>
+<button type="button" data-x="${i}">이 건 빼기</button>
+<label class="full">내용<textarea data-k="body">${esc(it.body)}</textarea></label>
+${pend.length?`<div class="full"><span class="meta">사진(눌러서 넣기·빼기)</span><div class="thumbs">${pend.map((p,j)=>`<button type="button" class="th tog${it.photos.includes(j)?'':' off'}" data-ph="${i},${j}" aria-pressed="${it.photos.includes(j)}"><img src="${p.url}" alt="사진 ${j+1}"></button>`).join('')}</div></div>`:''}</div>`).join('')+
+`<div class="acts"><button class="pri" type="button" id="spSave">${items.length}건 저장</button><button type="button" id="spCancel">취소</button></div>`;
+}
+$('#split').addEventListener('input',e=>{const k=e.target.dataset.k,c=e.target.closest('[data-i]');if(k&&c)items[+c.dataset.i][k]=e.target.value});
+$('#split').addEventListener('click',async e=>{
+  const x=e.target.closest('[data-x],[data-ph],#spSave,#spCancel');if(!x)return;
+  if(x.id==='spCancel'){items=[];$('#split').hidden=true;return}
+  if(x.dataset.x){items.splice(+x.dataset.x,1);items.length?renderSplit():($('#split').hidden=true);return}
+  if(x.dataset.ph){const[i,j]=x.dataset.ph.split(',').map(Number),a=items[i].photos;a.includes(j)?a.splice(a.indexOf(j),1):a.push(j);renderSplit();return}
+  x.disabled=true;$('#fMsg').textContent='저장하는 중…';
+  try{const docs=[];for(const it of items){const ph=[];for(const j of it.photos)ph.push(await up(j));docs.push(newDoc({title:it.title.trim()||'제목 없음',body:it.body.trim(),kind:it.kind,sev:it.sev,photos:ph}))}
+    await saveDocs(docs);resetForm(`${docs.length}건 저장했습니다 — 처리 세션이 한 건씩 맡습니다.`)}
+  catch(err){x.disabled=false;$('#fMsg').textContent='저장하지 못했습니다: '+(err&&err.message||err)}
+});
+$('#fOne').addEventListener('click',()=>saveOne(false));
+$('#f').addEventListener('submit',async e=>{
+  e.preventDefault();if(!db){$('#fMsg').textContent='저장소에 연결되지 않아 저장할 수 없습니다.';return}
+  const body=$('#fBody').value.trim();if(!body&&!pend.length){$('#fMsg').textContent='내용이나 사진을 넣어 주세요.';return}
+  if(!sample){return saveOne(true)}
+  $('#fSave').disabled=true;$('#fMsg').textContent='건별로 나누는 중…';
+  try{let imgs=[];try{if((await sample.limits()).images)imgs=pend.map(p=>p.blob)}catch(_){}
+    const v=await sample.json(PROMPT+pend.length+(imgs.length?'':' (사진은 볼 수 없음 — 사진 번호는 메모 내용으로만 짐작)')+'\n\n메모:\n'+body,{images:imgs,modelTier:'default'});
+    const arr=(v&&Array.isArray(v.items)?v.items:[]).filter(o=>o&&typeof o==='object').slice(0,30);
+    if(!arr.length)throw new Error('나눈 결과가 비었습니다');
+    items=arr.map(o=>({title:String(o.title||'').slice(0,120),body:String(o.body||''),kind:KINDS.includes(o.kind)?o.kind:'기타',sev:SEVS.includes(o.sev)?o.sev:'보통',photos:[...new Set((Array.isArray(o.photos)?o.photos:[]).map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<pend.length))]}));
+    $('#fMsg').textContent='';renderSplit();$('#split').scrollIntoView({block:'start'})}
+  catch(err){$('#fMsg').textContent=(err&&err.code==='not_granted')?'자동 나누기를 쓸 수 없어 한 건으로 올리면 처리 세션이 나눕니다.':'자동으로 나누지 못했습니다'+(err&&err.message?' ('+err.message+')':'')+' — ‘나누지 않고 한 건으로 저장’을 누르거나 다시 시도하세요.';if(err&&err.code==='not_granted')sample=null}
+  $('#fSave').disabled=false;
+});
+document.addEventListener('change',async e=>{
+  const id=e.target.dataset&&e.target.dataset.add;if(!id)return;const r=reports.find(x=>x.id===id);if(!r||!assets)return;
+  try{const ph=[...(r.photos||[])];for(const f of e.target.files)ph.push((await assets.upload(await shrink(f))).id);const now=kst();
+    await db.collection('reports').doc(id).update({photos:ph,updated:now,log:[...(r.log||[]),{t:now,by:'나',msg:`사진 ${e.target.files.length}장 추가`}]})}
+  catch(err){alertMsg('사진을 올리지 못했습니다: '+(err&&err.message||err))}
+});
+(async()=>{
+  const timer=setTimeout(()=>{if(!reports.length&&!builds.length)$('#list').innerHTML='<p class="msg">불러오는 데 오래 걸립니다. 로그인 상태와 연결을 확인해 주세요.</p>'},10000);
+  try{db=await claude.use('db')}catch(e){db=null}
+  try{assets=await claude.use('assets')}catch(e){assets=null}
+  try{sample=await claude.use('sample')}catch(e){sample=null}
+  $('#fPick').hidden=!assets;if(!sample)$('#fSave').textContent='올리기 (처리 세션이 건별로 나눔)';
+  if(!db){clearTimeout(timer);$('#list').innerHTML='<p class="msg">저장소에 연결할 수 없습니다. claude.ai에 로그인한 상태로 열어 주세요.</p>';return}
+  db.collection('builds').onSnapshot(s=>{builds=s.docs.map(d=>d.data()).sort((a,b)=>vnum(b.ver)-vnum(a.ver));fillVer();render()},()=>{});
+  db.collection('reports').onSnapshot(s=>{clearTimeout(timer);reports=s.docs.map(d=>d.data());render()},err=>{clearTimeout(timer);$('#list').innerHTML='<p class="msg">리포트를 읽지 못했습니다.</p>'});
+})();
+}
+</script>
+</body>
+</html>

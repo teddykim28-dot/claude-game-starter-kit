@@ -1,0 +1,668 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>스테이지 편집기</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* 레이아웃: 한 줄 세로 목록(스테이지 카드) + 위에 붙는 머리띠. 펼친 카드 안에서 웨이브를 고친다. */
+:root{
+  --bg:#f1f2ef; --panel:#ffffff; --ink:#1c2125; --muted:#5b646b; --line:#d7dbd5; --chip:#eceee9;
+  --accent:#8a5a14; --accent-ink:#ffffff; --accent-soft:#f4e8d3;
+  --err:#b3261e; --err-soft:#fbe5e2; --warn:#7f5a00; --warn-soft:#faf0cf; --ok:#2d6a39; --ok-soft:#e0eee2; --info:#3d5a80; --info-soft:#e3eaf3;
+  --sans:"IBM Plex Sans KR",system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#14171a; --panel:#1c2024; --ink:#e5e7e5; --muted:#9aa2a8; --line:#30363b; --chip:#262b2f;
+  --accent:#d9a24c; --accent-ink:#1b1407; --accent-soft:#3a2e1a;
+  --err:#ff8f86; --err-soft:#3d1f1d; --warn:#e8c25a; --warn-soft:#352d14; --ok:#8fd19a; --ok-soft:#1c3322; --info:#9dbbe3; --info-soft:#1f2a3a;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#14171a; --panel:#1c2024; --ink:#e5e7e5; --muted:#9aa2a8; --line:#30363b; --chip:#262b2f;
+  --accent:#d9a24c; --accent-ink:#1b1407; --accent-soft:#3a2e1a;
+  --err:#ff8f86; --err-soft:#3d1f1d; --warn:#e8c25a; --warn-soft:#352d14; --ok:#8fd19a; --ok-soft:#1c3322; --info:#9dbbe3; --info-soft:#1f2a3a;
+  color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--panel)}
+.wrap{max-width:880px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.mono{font-family:var(--mono);font-size:.86em}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--panel);border-bottom:1px solid var(--line)}
+header.top .wrap{padding-block:12px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.spread{justify-content:space-between}
+h1{font-size:19px;margin:0;font-weight:700;letter-spacing:-.01em}
+h1 small{font-weight:400;color:var(--muted);font-size:13px;margin-left:6px}
+.tabs{display:flex;gap:4px;background:var(--chip);padding:3px;border-radius:9px}
+.tabs button{border:0;background:transparent;padding:6px 12px;border-radius:7px;font-weight:600;color:var(--muted)}
+.tabs button[aria-selected="true"]{background:var(--panel);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:3px 10px;border-radius:999px;font-size:13px;font-weight:600;white-space:nowrap}
+.pill.same{background:var(--chip);color:var(--muted)}
+.pill.edit{background:var(--accent-soft);color:var(--accent)}
+.pill.req{background:var(--info-soft);color:var(--info)}
+.pill.done{background:var(--ok-soft);color:var(--ok)}
+.pill.bad{background:var(--err-soft);color:var(--err)}
+.counts{display:flex;gap:12px;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.counts b{color:var(--ink)}
+.counts .e b{color:var(--err)}
+.btn{border:1px solid var(--line);background:var(--panel);padding:6px 12px;border-radius:8px;font-size:14px;font-weight:500}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn.danger{color:var(--err)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.small{padding:3px 9px;font-size:13px}
+.icon{border:1px solid var(--line);background:var(--panel);width:30px;height:30px;border-radius:7px;display:inline-grid;place-items:center;font-size:14px;line-height:1;padding:0;flex:none}
+.icon:disabled{opacity:.35;cursor:not-allowed}
+main.wrap{padding-block:16px 48px;display:flex;flex-direction:column;gap:14px}
+.banner{border-radius:10px;padding:10px 14px;font-size:14px}
+.banner.bad{background:var(--err-soft);color:var(--err)}
+.banner.done{background:var(--ok-soft);color:var(--ok)}
+.banner.req{background:var(--info-soft);color:var(--info)}
+.banner.note{background:var(--chip);color:var(--muted)}
+.issues{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.issues summary{cursor:pointer;font-weight:600}
+.issues ul{margin:8px 0 2px;padding-left:18px;display:flex;flex-direction:column;gap:3px;font-size:14px}
+.lv-err{color:var(--err)} .lv-warn{color:var(--warn)} .lv-info{color:var(--muted)}
+.linky{background:none;border:0;padding:0;color:inherit;text-decoration:underline;text-underline-offset:2px}
+.stages{display:flex;flex-direction:column;gap:8px}
+.stage{background:var(--panel);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.stage.open{border-color:var(--muted)}
+.stage-head{width:100%;border:0;background:transparent;text-align:left;padding:10px 12px;display:grid;grid-template-columns:auto auto 1fr auto;gap:12px;align-items:center}
+.ord{font-family:var(--mono);font-weight:500;font-size:13px;color:var(--muted);min-width:2.2em;text-align:right;font-variant-numeric:tabular-nums}
+.thumb{width:27px;height:48px;border-radius:4px;display:block;border:1px solid var(--line);flex:none}
+.st-title{min-width:0}
+.st-title .nm{font-weight:600}
+.st-title .id{color:var(--muted);margin-left:6px}
+.st-sum{font-size:13px;color:var(--muted);margin-top:2px;display:flex;flex-wrap:wrap;gap:4px 10px}
+.st-sum .arrow{color:var(--accent)}
+.badges{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.badge{font-size:12px;font-weight:600;padding:1px 7px;border-radius:5px;white-space:nowrap}
+.badge.chg{background:var(--accent-soft);color:var(--accent)}
+.badge.new{background:var(--ok-soft);color:var(--ok)}
+.badge.err{background:var(--err-soft);color:var(--err)}
+.stage-body{border-top:1px solid var(--line);padding:14px 12px 16px;display:flex;flex-direction:column;gap:14px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field>label,.field>.lab{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.04em}
+input[type=number],input[type=text],select,textarea{background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:6px 8px;min-width:0}
+input[type=number]{width:6em;font-variant-numeric:tabular-nums}
+.bgs{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px}
+.bgopt{border:2px solid transparent;background:var(--bg);border-radius:9px;padding:6px;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:84px;flex:none}
+.bgopt[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft)}
+.bgopt .thumb{width:36px;height:64px}
+.bgopt span{font-size:11px;line-height:1.25;text-align:center}
+.bgopt .n{color:var(--muted)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:var(--panel);padding:6px 14px;font-weight:600;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--panel)}
+.enc{display:flex;flex-direction:column;gap:10px}
+.notice{font-size:13px;border-radius:8px;padding:7px 10px;background:var(--info-soft);color:var(--info);display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
+.notice.err{background:var(--err-soft);color:var(--err)}
+.wave{border:1px dashed var(--line);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.wave-head{display:flex;align-items:center;gap:6px}
+.wave-head b{font-size:14px;flex:1}
+.foe{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1.4fr) auto;gap:6px;align-items:center}
+.foe select{width:100%}
+.foe .tools{display:flex;gap:4px}
+.foe.fled .f-e{color:var(--warn);font-weight:600}
+.addline{display:flex;gap:6px;flex-wrap:wrap}
+.hint{font-size:12px;color:var(--muted)}
+.unused{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.unused h2,.howto h2{font-size:14px;margin:0}
+.unused li{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.unused ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.req-box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.req-box textarea{width:100%;min-height:58px;resize:vertical}
+.howto{font-size:13px;color:var(--muted)}
+.howto ol{margin:6px 0 0;padding-left:20px;display:flex;flex-direction:column;gap:4px}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:env(safe-area-inset-top,0px) 0 0}
+.sheet{background:var(--panel);width:100%;max-width:880px;max-height:88vh;border-radius:14px 14px 0 0;display:flex;flex-direction:column;gap:10px;padding:14px max(16px,env(safe-area-inset-right,0px)) calc(14px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));overflow:auto}
+.sheet textarea{width:100%;min-height:200px;font-family:var(--mono);font-size:12px;white-space:pre;overflow:auto}
+.empty{padding:28px 16px;text-align:center;color:var(--muted);background:var(--panel);border:1px dashed var(--line);border-radius:12px}
+@media (max-width:560px){
+  .stage-head{grid-template-columns:auto 1fr auto;gap:10px}
+  .stage-head .ord{display:none}
+  .foe{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto;grid-template-areas:"m m t" "e d d"}
+  .foe .f-m{grid-area:m} .foe .f-e{grid-area:e} .foe .f-d{grid-area:d} .foe .tools{grid-area:t}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <div class="row spread">
+      <h1>스테이지 편집기<small>STAGE-01 표</small></h1>
+      <span id="status" class="pill same">불러오는 중</span>
+    </div>
+    <div class="row spread">
+      <div class="tabs" role="tablist" id="tabs">
+        <button role="tab" id="tab-main" data-set="main" aria-selected="true">본 스테이지</button>
+        <button role="tab" id="tab-intro" data-set="intro" aria-selected="false">인트로 전투</button>
+      </div>
+      <div class="counts" id="counts"></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap" id="app">
+  <div class="empty" id="loading">저장된 표를 불러오는 중입니다. 스테이지마다 배경과 웨이브별 몬스터가 여기에 나옵니다.</div>
+</main>
+
+<div class="overlay" id="json-overlay" hidden>
+  <div class="sheet" role="dialog" aria-label="JSON 보기">
+    <div class="row spread"><b id="json-title">JSON</b><button class="btn" id="json-close">닫기</button></div>
+    <div class="row spread"><span class="mono" id="json-p1"></span><button class="btn small" id="copy-1">복사</button></div>
+    <textarea id="json-1" readonly></textarea>
+    <div class="row spread"><span class="mono" id="json-p2"></span><button class="btn small" id="copy-2">복사</button></div>
+    <textarea id="json-2" readonly></textarea>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+const ID_RE=/^[a-z0-9_]+$/;
+const ENDINGS=[["DEFEATED","쓰러짐"],["FLED","도주"]];
+let db=null, refCat=null, sets={}, cur="main", local=null, open=new Set(), view={}, saveTimer=null, saving=false, dirty=false, confirmRevert=false;
+try{const t=localStorage.getItem("stage-editor-tab"); if(t==="intro"||t==="main") cur=t;}catch(e){}
+
+const $=s=>document.querySelector(s);
+function h(tag,attrs,...kids){
+  const el=document.createElement(tag);
+  if(attrs) for(const [k,v] of Object.entries(attrs)){
+    if(v==null||v===false) continue;
+    if(k==="class") el.className=v;
+    else if(k==="text") el.textContent=v;
+    else if(k.startsWith("on")) setHandler(el,k.slice(2),v);
+    else el.setAttribute(k,v===true?"":v);
+  }
+  for(const c of kids.flat()){ if(c==null||c===false) continue; el.append(c.nodeType?c:document.createTextNode(String(c))); }
+  return el;
+}
+/* 처리기는 el.__on에 두고 한 번만 붙인 중계 함수가 부른다 → 다시 그릴 때 요소는 두고 처리기만 새 것으로 바꾼다 */
+function setHandler(el,type,fn){
+  if(!el.__on) el.__on={};
+  if(!(type in el.__on)) el.addEventListener(type,ev=>{const f=el.__on[type]; if(f) return f(ev);});
+  el.__on[type]=fn;
+}
+/* ---------- 바뀐 곳만 고치기 ----------
+   화면을 통째로 갈아끼우면 열려 있던 드롭다운이 닫힌다(고르는 순간 change로 다시 그릴 때도, 휴대폰 휠 선택기가
+   굴리다 멈출 때마다 change를 보낼 때도). 새로 만든 트리를 기존 DOM에 맞춰 바뀐 속성·글자·자식만 고친다.
+   같은 자리에 같은 태그·같은 id면 기존 요소를 그대로 쓴다. */
+function sameNode(a,b){
+  if(a.nodeType!==b.nodeType||a.nodeName!==b.nodeName) return false;
+  return a.nodeType!==1||(a.id||"")===(b.id||"");
+}
+function morphChildren(a,kids){
+  const ac=Array.from(a.childNodes);
+  kids.forEach((y,i)=>{
+    const x=ac[i];
+    if(!x) a.appendChild(y);
+    else if(sameNode(x,y)) morph(x,y);
+    else a.replaceChild(y,x);
+  });
+  for(let i=kids.length;i<ac.length;i++) ac[i].remove();
+}
+function morph(a,b){
+  if(a.nodeType!==1){ if(a.nodeValue!==b.nodeValue) a.nodeValue=b.nodeValue; return; }
+  const isOpt=a.nodeName==="OPTION";
+  for(const at of Array.from(a.attributes)) if(!(isOpt&&at.name==="selected")&&!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+  for(const at of Array.from(b.attributes)) if(!(isOpt&&at.name==="selected")&&a.getAttribute(at.name)!==at.value) a.setAttribute(at.name,at.value);
+  if(b.__on) for(const [t,f] of Object.entries(b.__on)) setHandler(a,t,f);
+  if(a.__on) for(const t of Object.keys(a.__on)) if(!b.__on||!(t in b.__on)) a.__on[t]=null;
+  morphChildren(a,Array.from(b.childNodes));
+  if(a.nodeName==="SELECT"){ if(a.value!==b.value) a.value=b.value; }
+  else if(a.nodeName==="TEXTAREA"||(a.nodeName==="INPUT"&&a.type!=="checkbox"&&a.type!=="radio")){
+    if(a!==document.activeElement&&a.value!==b.value) a.value=b.value;
+  }
+}
+
+const clone=o=>JSON.parse(JSON.stringify(o));
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+
+/* ---------- 배경 미리보기 (360×640 도트 좌표를 그대로 축소) ---------- */
+const SVGNS="http://www.w3.org/2000/svg";
+function bgThumb(bgId,cls){
+  const bg=refCat&&refCat.backgrounds.find(b=>b.id===bgId);
+  const svg=document.createElementNS(SVGNS,"svg");
+  svg.setAttribute("viewBox","0 0 360 640"); svg.setAttribute("preserveAspectRatio","xMidYMid slice");
+  svg.setAttribute("class",cls||"thumb"); svg.setAttribute("aria-hidden","true");
+  if(!bg){ const r=document.createElementNS(SVGNS,"rect"); r.setAttribute("width","360"); r.setAttribute("height","640"); r.setAttribute("fill","#999"); svg.append(r);
+    const t=document.createElementNS(SVGNS,"text"); t.setAttribute("x","180"); t.setAttribute("y","360"); t.setAttribute("text-anchor","middle"); t.setAttribute("font-size","200"); t.setAttribute("fill","#fff"); t.textContent="?"; svg.append(t); return svg; }
+  const defs=document.createElementNS(SVGNS,"defs"); svg.append(defs);
+  bg.layers.forEach((L,li)=>{
+    const col=(bg.palette&&bg.palette[L.color])||"#888";
+    if(L.shape==="fill"){ const r=document.createElementNS(SVGNS,"rect"); r.setAttribute("width","360"); r.setAttribute("height","640"); r.setAttribute("fill",col); svg.append(r); }
+    else if(L.shape==="tiles"){
+      const id="pat-"+bg.id+"-"+li; const p=document.createElementNS(SVGNS,"pattern");
+      p.setAttribute("id",id); p.setAttribute("patternUnits","userSpaceOnUse");
+      p.setAttribute("width",L.spacing[0]); p.setAttribute("height",L.spacing[1]);
+      const r=document.createElementNS(SVGNS,"rect"); r.setAttribute("width",L.tile_size[0]); r.setAttribute("height",L.tile_size[1]); r.setAttribute("fill",col);
+      p.append(r); defs.append(p);
+      const f=document.createElementNS(SVGNS,"rect"); f.setAttribute("width","360"); f.setAttribute("height","640"); f.setAttribute("fill","url(#"+id+")"); svg.append(f);
+    } else if(L.shape==="line"){
+      const l=document.createElementNS(SVGNS,"line");
+      l.setAttribute("x1",L.from[0]); l.setAttribute("y1",L.from[1]); l.setAttribute("x2",L.to[0]); l.setAttribute("y2",L.to[1]);
+      l.setAttribute("stroke",col); l.setAttribute("stroke-width",L.width); svg.append(l);
+    }
+  });
+  return svg;
+}
+
+/* ---------- 조회 도우미 ---------- */
+const doc=()=>sets[cur];
+const monHint=id=>{const m=refCat&&refCat.monsters.find(x=>x.id===id); return m&&m.hint?m.hint:id;};
+function stageName(id){ if(!refCat) return ""; const n=cur==="intro"?refCat.intro_names:refCat.stage_names; return (n&&n[id])||""; }
+const encById=id=>local.encounters.find(e=>e.encounter_id===id);
+const baseEnc=id=>doc().base.encounters.find(e=>e.encounter_id===id);
+const baseStage=id=>doc().base.stages.find(s=>s.stage_id===id);
+function usage(){ const u={}; for(const s of local.stages){ for(const k of ["base","evolved"]){ const e=s.encounters[k]; if(e){ (u[e]=u[e]||[]).push(s.stage_id+(k==="evolved"?" 진화":" 기본")); } } } return u; }
+function foeCount(e){ return e?e.steps.reduce((n,s)=>n+s.enemies.length,0):0; }
+function uniqId(base,taken){ let id=base,i=2; while(taken.has(id)) id=base+"_"+(i++); return id; }
+function encPrefix(stageId){ return stageId.startsWith("stg_")?"enc_"+stageId.slice(4):"enc_"+stageId; }
+function sortedStages(){ return local.stages.slice().sort((a,b)=>(Number(a.order)||0)-(Number(b.order)||0)); }
+
+/* ---------- 검사 (Stage01Catalog 규칙과 실제 데이터 검사 AC1을 옮김) ---------- */
+function validate(){
+  const out=[]; const add=(lv,stage,enc,msg)=>out.push({lv,stage,enc,msg});
+  const mons=new Set(refCat.monsters.map(m=>m.id)), drops=new Set(refCat.drops.map(d=>d.id)), bgs=new Set(refCat.backgrounds.map(b=>b.id));
+  const encs=new Map();
+  local.encounters.forEach(e=>{
+    const id=e.encounter_id;
+    if(!ID_RE.test(id||"")) add("err",null,id,`구성 ID “${id||"(빈 값)"}”: 소문자·숫자·밑줄만 쓸 수 있습니다`);
+    if(encs.has(id)) add("err",null,id,`구성 ID ${id}가 두 번 있습니다`);
+    encs.set(id,e);
+    if(!e.steps.length) add("err",null,id,`${id}: 웨이브가 하나도 없습니다`);
+    e.steps.forEach((s,j)=>{
+      if(!s.enemies.length) add("err",null,id,`${id} 웨이브 ${j+1}: 적이 없습니다`);
+      s.enemies.forEach((f,k)=>{
+        if(!mons.has(f.monster_id)) add("err",null,id,`${id} 웨이브 ${j+1}의 ${k+1}번째: 몬스터 ${f.monster_id}가 몬스터 표에 없습니다`);
+        if(f.drop_table_id&&!drops.has(f.drop_table_id)) add("err",null,id,`${id} 웨이브 ${j+1}의 ${k+1}번째: 드롭 표 ${f.drop_table_id}가 없습니다`);
+      });
+    });
+  });
+  const ids=new Set(), orders=new Map();
+  for(const s of local.stages){
+    const sid=s.stage_id;
+    if(!ID_RE.test(sid||"")) add("err",sid,null,`스테이지 ID “${sid||"(빈 값)"}”: 소문자·숫자·밑줄만 쓸 수 있습니다`);
+    if(ids.has(sid)) add("err",sid,null,`스테이지 ID ${sid}가 두 번 있습니다`); ids.add(sid);
+    const o=s.order;
+    if(!Number.isInteger(o)||o<1) add("err",sid,null,`${sid}: 순서는 1 이상의 정수여야 합니다`);
+    else if(orders.has(o)) add("err",sid,null,`${sid}: 순서 ${o}를 ${orders.get(o)}도 씁니다`);
+    else orders.set(o,sid);
+    if(!bgs.has(s.background_id)) add("err",sid,null,`${sid}: 배경 ${s.background_id}가 배경 표에 없습니다`);
+    const b=s.encounters.base, v=s.encounters.evolved;
+    if(!b) add("err",sid,null,`${sid}: 기본 구성이 없습니다`);
+    else if(!encs.has(b)) add("err",sid,null,`${sid}: 기본 구성 ${b}가 없습니다`);
+    if(v&&!encs.has(v)) add("err",sid,null,`${sid}: 진화 구성 ${v}가 없습니다`);
+    if(v&&b&&v===b) add("err",sid,null,`${sid}: 진화 구성이 기본 구성과 같습니다`);
+    if(doc().real_data_checks){
+      if(!v) add("err",sid,null,`${sid}: 진화 구성이 없습니다 (실제 데이터 검사 AC1은 모든 스테이지에 진화 구성을 요구)`);
+      else if(encs.has(v)&&encs.has(b)){
+        const bm=new Set(encs.get(b).steps.flatMap(x=>x.enemies.map(f=>f.monster_id)));
+        if(!encs.get(v).steps.some(x=>x.enemies.some(f=>!bm.has(f.monster_id)))) add("err",sid,null,`${sid}: 진화 구성에 기본 구성에 없는 몬스터가 하나도 없습니다 (AC1)`);
+      }
+      if(!stageName(sid)) add("warn",sid,null,`${sid}: 표시 이름이 없어 지도에 ID가 그대로 보입니다 (이름은 화면 데이터라 반영 요청 메모로 알려 주세요)`);
+    }
+    if(bgs.has(s.background_id)){ const bg=refCat.backgrounds.find(x=>x.id===s.background_id); if(bg.note) add("info",sid,null,`${sid}: 배경 ${s.background_id}는 ‘${bg.note}’ 배경입니다`); }
+  }
+  const u=usage();
+  for(const e of local.encounters){
+    const us=u[e.encounter_id]||[];
+    if(!us.length) add("info",null,e.encounter_id,`${e.encounter_id}: 어느 스테이지도 쓰지 않는 구성입니다`);
+  }
+  return out;
+}
+
+/* ---------- 바뀐 곳 ---------- */
+function stageChange(s){
+  const b=baseStage(s.stage_id); if(!b) return "new";
+  if(!same(b,s)) return "chg";
+  for(const k of ["base","evolved"]){ const id=s.encounters[k]; if(id&&!same(baseEnc(id),encById(id))) return "chg"; }
+  return null;
+}
+function changeCount(){
+  let n=0; const d=doc();
+  const bs=new Map(d.base.stages.map(s=>[s.stage_id,s])), ls=new Map(local.stages.map(s=>[s.stage_id,s]));
+  for(const [id,s] of ls) if(!same(bs.get(id),s)) n++;
+  for(const id of bs.keys()) if(!ls.has(id)) n++;
+  const be=new Map(d.base.encounters.map(e=>[e.encounter_id,e])), le=new Map(local.encounters.map(e=>[e.encounter_id,e]));
+  for(const [id,e] of le) if(!same(be.get(id),e)) n++;
+  for(const id of be.keys()) if(!le.has(id)) n++;
+  return n;
+}
+
+/* ---------- 저장 ---------- */
+function edit(fn){
+  fn(); dirty=true; confirmRevert=false;
+  clearTimeout(saveTimer); saveTimer=setTimeout(flush,700);
+  render();
+}
+async function flush(){
+  if(!db||!dirty||saving) return;
+  saving=true; dirty=false; renderStatus();
+  const d=doc(); const patch={draft:clone(local),updated_at:new Date().toISOString()};
+  if(d.apply&&d.apply.status==="requested") patch.apply=Object.assign({},d.apply,{status:"editing"});
+  try{ await db.doc("tables/"+cur).update(patch); d.draft=clone(local); if(patch.apply) d.apply=patch.apply; }
+  catch(e){ dirty=true; showError("저장하지 못했습니다: "+(e&&e.message||e)+" — 잠시 뒤 다시 고치면 다시 저장합니다."); }
+  saving=false; if(dirty){ clearTimeout(saveTimer); saveTimer=setTimeout(flush,1500); }
+  renderStatus();
+}
+let lastErr="";
+function showError(m){ lastErr=m; render(); }
+
+/* ---------- 상태 표시 ---------- */
+function statusInfo(){
+  const d=doc(); if(!d) return ["same","불러오는 중"];
+  if(saving||dirty) return ["edit","저장 중…"];
+  const a=d.apply||{}; const changed=changeCount();
+  if(a.status==="requested") return ["req","반영 요청됨"];
+  if(changed) return ["edit",`편집 중 · ${changed}곳 바뀜`];
+  if(a.status==="applied") return ["done","반영됨"+(a.commit?" · "+a.commit:"")];
+  return ["same","저장소와 같음"];
+}
+function renderStatus(){
+  const [c,t]=statusInfo(); const el=$("#status"); el.className="pill "+c; el.textContent=t;
+  const cn=$("#counts"); cn.replaceChildren();
+  if(!local||!refCat) return;
+  const v=validate(); const e=v.filter(x=>x.lv==="err").length, w=v.filter(x=>x.lv==="warn").length;
+  cn.append(h("span",null,"스테이지 ",h("b",{text:String(local.stages.length)})),
+            h("span",{class:e?"e":""},"오류 ",h("b",{text:String(e)})),
+            h("span",null,"주의 ",h("b",{text:String(w)})));
+}
+
+/* ---------- 고르는 중에는 다시 그리지 않기 ----------
+   서버 표가 바뀌어(자기 저장 포함) 화면 전체를 다시 그리면 열린 드롭다운이 닫힌다.
+   드롭다운·입력칸을 쓰는 중이거나 누르는 중이면 다시 그리기와 표 갈아끼우기를 미뤘다가
+   포커스가 빠지거나 손을 뗀 뒤에 한다. */
+let pendingRender=false, pointerDown=false, tablesSig="", catalogSig="";
+function busyField(){
+  const a=document.activeElement;
+  return a&&a.closest&&a.closest("#app")&&/^(SELECT|INPUT|TEXTAREA)$/.test(a.tagName)?a:null;
+}
+function syncLocal(){ const d=sets[cur]; if(d&&(!local||(!dirty&&!saving))) local=clone(d.draft); }
+function softRender(){
+  if(busyField()||pointerDown){ pendingRender=true; renderStatus(); return; }
+  syncLocal(); render();
+}
+function flushPending(){ if(!pendingRender||busyField()||pointerDown) return; syncLocal(); render(); }
+document.addEventListener("pointerdown",()=>{pointerDown=true;},true);
+for(const t of ["pointerup","pointercancel"]) document.addEventListener(t,()=>{pointerDown=false; setTimeout(flushPending,0);},true);
+document.addEventListener("focusout",()=>setTimeout(flushPending,0),true);
+
+/* ---------- 그리기 ---------- */
+function render(){
+  pendingRender=false;
+  for(const b of document.querySelectorAll("#tabs button")) b.setAttribute("aria-selected",String(b.dataset.set===cur));
+  const app=$("#app");
+  if(!db){ morphChildren(app,[h("div",{class:"empty"},"이 화면은 표를 저장할 수 있는 곳에서만 열립니다. claude.ai에 로그인한 상태로 다시 열어 주세요.")]); renderStatus(); return; }
+  if(!refCat||!doc()||!local){ renderStatus(); return; }
+  const d=doc(), v=validate(), u=usage();
+  const kids=[];
+  if(lastErr) kids.push(h("div",{class:"banner bad"},lastErr));
+  const a=d.apply||{};
+  if(a.status==="requested") kids.push(h("div",{class:"banner req"},`반영 요청을 보냈습니다 (${fmtTime(a.requested_at)}). Claude 세션이 저장소 ${d.dir}/에 옮기고 테스트를 돌린 뒤 결과를 여기 적습니다. 지금 고치면 요청이 취소되고 다시 요청해야 합니다.`));
+  if(a.status==="applied"&&a.result) kids.push(h("div",{class:"banner done"},`반영됨 ${fmtTime(a.done_at)}${a.commit?" · 커밋 "+a.commit:""} — ${a.result}`));
+  if(a.status==="rejected") kids.push(h("div",{class:"banner bad"},`반영하지 못했습니다 ${fmtTime(a.done_at)} — ${a.result||"이유 없음"}`));
+  if(d.fixed_stage_ids) kids.push(h("div",{class:"banner note"},"인트로 전투 3개는 인트로 흐름(FLOW-02)의 전투 번호에 묶여 있어 추가·삭제하지 않습니다. 배경과 웨이브 구성만 고칩니다."));
+
+  const errs=v.filter(x=>x.lv!=="info");
+  if(errs.length){
+    const det=h("details",{class:"issues",open:v.some(x=>x.lv==="err")?true:null},
+      h("summary",null,`확인할 것 ${errs.length}개`),
+      h("ul",null,errs.map(x=>h("li",{class:"lv-"+x.lv},x.stage||(u[x.enc]||[])[0]?h("button",{class:"linky",onclick:()=>jumpTo(x.stage||(u[x.enc]||[])[0].split(" ")[0])},x.msg):x.msg))));
+    kids.push(det);
+  }
+
+  const list=h("div",{class:"stages"});
+  for(const s of sortedStages()) list.append(stageCard(s,v,u));
+  kids.push(list);
+  if(!d.fixed_stage_ids) kids.push(h("div",{class:"row"},h("button",{class:"btn",id:"add-stage",onclick:addStage},"＋ 스테이지 추가"),h("span",{class:"hint"},"마지막 스테이지를 복사해 새 ID로 만듭니다.")));
+
+  const unused=local.encounters.filter(e=>!(u[e.encounter_id]||[]).length);
+  if(unused.length) kids.push(h("section",{class:"unused"},h("h2",null,"쓰지 않는 적 구성"),
+    h("p",{class:"hint",style:"margin:0"},"표에 남아 있어도 게임에는 나오지 않습니다. 필요 없으면 지웁니다."),
+    h("ul",null,unused.map(e=>h("li",null,h("span",null,h("span",{class:"mono"},e.encounter_id)," · ",`${e.steps.length}웨이브 · 적 ${foeCount(e)}`),
+      h("button",{class:"btn small danger",onclick:()=>edit(()=>{local.encounters=local.encounters.filter(x=>x!==e);})},"지우기"))))));
+
+  kids.push(requestBox(v));
+  kids.push(h("section",{class:"howto"},h("h2",null,"이 편집기의 값이 게임에 들어가는 순서"),h("ol",null,
+    h("li",null,"여기서 고친 값은 이 페이지에 바로 저장됩니다. 아직 게임에는 들어가지 않습니다."),
+    h("li",null,"‘반영 요청’을 누르면 다음 Claude 세션이 ",h("span",{class:"mono"},d.dir+"/stages.json")," · ",h("span",{class:"mono"},"encounters.json"),"에 옮기고 전체 테스트를 돌립니다."),
+    h("li",null,"테스트가 기대하는 값(예: 앞 스테이지의 보상)을 바꾸면 반려될 수 있습니다. 결과는 이 페이지 위쪽에 적힙니다."),
+    h("li",null,"값은 모두 임시값입니다. 몬스터 능력치·드롭 내용·배경 그림은 다른 표라서 여기서 고치지 않습니다."))));
+  morphChildren(app,kids);
+  renderStatus();
+}
+function fmtTime(s){ if(!s) return ""; const d=new Date(s); if(isNaN(d)) return s; return d.toLocaleString("ko-KR",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"}); }
+function jumpTo(sid){ if(!sid) return; open.add(sid); render(); const el=document.getElementById("stage-"+sid); if(el) el.scrollIntoView({block:"start",behavior:"smooth"}); }
+
+function encSummary(id){
+  const e=id&&encById(id); if(!e) return id?"없는 구성":"없음";
+  return `${e.steps.length}웨이브 · 적 ${foeCount(e)}`;
+}
+function stageCard(s,v,u){
+  const sid=s.stage_id, isOpen=open.has(sid), chg=stageChange(s);
+  const myEncs=[s.encounters.base,s.encounters.evolved].filter(Boolean);
+  const ne=v.filter(x=>x.lv==="err"&&(x.stage===sid||(x.enc&&myEncs.includes(x.enc)))).length;
+  const head=h("button",{class:"stage-head","aria-expanded":String(isOpen),id:"head-"+sid,onclick:()=>{isOpen?open.delete(sid):open.add(sid);render();}},
+    h("span",{class:"ord",text:"#"+s.order}),
+    bgThumb(s.background_id),
+    h("div",{class:"st-title"},
+      h("div",null,h("span",{class:"nm"},stageName(sid)||"이름 없음"),h("span",{class:"id mono"},sid)),
+      h("div",{class:"st-sum"},
+        h("span",null,"기본 ",encSummary(s.encounters.base)),
+        s.encounters.evolved||doc().real_data_checks?h("span",null,h("span",{class:"arrow"},"→ "),"진화 ",encSummary(s.encounters.evolved)):null)),
+    h("div",{class:"badges"},
+      chg==="new"?h("span",{class:"badge new"},"새로"):chg==="chg"?h("span",{class:"badge chg"},"바뀜"):null,
+      ne?h("span",{class:"badge err"},"오류 "+ne):null));
+  const card=h("section",{class:"stage"+(isOpen?" open":""),id:"stage-"+sid},head);
+  if(isOpen) card.append(stageBody(s,v,u));
+  return card;
+}
+
+function stageBody(s,v,u){
+  const sid=s.stage_id, d=doc(), isNew=!baseStage(sid);
+  const body=h("div",{class:"stage-body"});
+  const ordIn=h("input",{type:"number",min:"1",step:"1",id:"order-"+sid,value:String(s.order),onchange:e=>{const n=Number(e.target.value); edit(()=>{s.order=Number.isFinite(n)?n:e.target.value;});}});
+  body.append(h("div",{class:"row",style:"gap:16px;align-items:flex-end"},
+    h("div",{class:"field"},h("label",{for:"order-"+sid},"순서"),ordIn),
+    h("div",{class:"field",style:"flex:1;min-width:0"},h("span",{class:"lab"},"스테이지 ID"),
+      h("div",null,h("span",{class:"mono"},sid),h("span",{class:"hint"}," · 저장 파일이 이 ID로 스테이지를 가리켜 바꾸지 않습니다")))));
+  const bgs=h("div",{class:"bgs",role:"group","aria-label":"배경"});
+  for(const b of refCat.backgrounds){
+    bgs.append(h("button",{class:"bgopt","aria-pressed":String(b.id===s.background_id),onclick:()=>edit(()=>{s.background_id=b.id;})},
+      bgThumb(b.id),h("span",{class:"mono"},b.id.replace(/^bg_/,"")),b.note?h("span",{class:"n"},b.note):null));
+  }
+  body.append(h("div",{class:"field"},h("span",{class:"lab"},"배경"),bgs));
+  const own=v.filter(x=>x.stage===sid&&x.lv!=="info");
+  if(own.length) body.append(h("div",{class:"notice err"},own.map(x=>h("div",null,x.msg))));
+
+  const which=view[sid]||"base";
+  const hasEvoSlot=true;
+  body.append(h("div",{class:"field"},h("span",{class:"lab"},"적 구성"),
+    h("div",{class:"seg"},
+      h("button",{"aria-pressed":String(which==="base"),onclick:()=>{view[sid]="base";render();}},"기본"),
+      hasEvoSlot?h("button",{"aria-pressed":String(which==="evolved"),onclick:()=>{view[sid]="evolved";render();}},"진화 (별 3개 뒤)"):null)));
+  body.append(encEditor(s,which,v,u));
+
+  if(isNew) body.append(h("div",{class:"row"},h("button",{class:"btn small danger",onclick:()=>edit(()=>{local.stages=local.stages.filter(x=>x!==s); open.delete(sid);})},"이 새 스테이지 지우기"),
+    h("span",{class:"hint"},"구성은 ‘쓰지 않는 적 구성’에 남습니다.")));
+  return body;
+}
+
+function encEditor(s,kind,v,u){
+  const sid=s.stage_id, id=s.encounters[kind], e=id&&encById(id);
+  const wrap=h("div",{class:"enc"});
+  const taken=new Set(local.encounters.map(x=>x.encounter_id));
+  const sel=h("select",{id:`enc-${sid}-${kind}`,"aria-label":"구성 고르기",onchange:ev=>{
+    const val=ev.target.value;
+    edit(()=>{
+      if(val==="__new"){ const nid=uniqId(encPrefix(sid)+"_"+kind,taken); local.encounters.push({encounter_id:nid,steps:[{enemies:[{monster_id:refCat.monsters[0].id}]}]}); s.encounters[kind]=nid; }
+      else if(val==="__copy"&&e){ const nid=uniqId(encPrefix(sid)+"_"+kind,taken); local.encounters.push({encounter_id:nid,steps:clone(e.steps)}); s.encounters[kind]=nid; }
+      else if(val==="__none"){ delete s.encounters[kind]; }
+      else s.encounters[kind]=val;
+    });
+  }});
+  if(kind==="evolved"||!id) sel.append(h("option",{value:"__none",selected:!id?true:null},"(없음)"));
+  for(const x of local.encounters) sel.append(h("option",{value:x.encounter_id,selected:x.encounter_id===id?true:null},`${x.encounter_id} — ${x.steps.length}웨이브 · 적 ${foeCount(x)}`));
+  sel.append(h("option",{value:"__new"},"＋ 새 빈 구성 만들기"));
+  if(e) sel.append(h("option",{value:"__copy"},"＋ 지금 구성을 복제해 새로 만들기"));
+  wrap.append(sel);
+
+  if(!e){ wrap.append(h("p",{class:"hint",style:"margin:0"},id?`구성 ${id}가 표에 없습니다.`:(kind==="evolved"?"진화 구성이 없습니다. 위에서 고르거나 새로 만드세요.":"기본 구성이 없습니다."))); return wrap; }
+
+  const users=(u[id]||[]);
+  if(users.length>1) wrap.append(h("div",{class:"notice"},h("span",null,`이 구성은 ${users.join(", ")}에서 함께 씁니다. 여기서 고치면 모두 바뀝니다.`),
+    h("button",{class:"btn small",onclick:()=>edit(()=>{const nid=uniqId(encPrefix(sid)+"_"+kind,taken); local.encounters.push({encounter_id:nid,steps:clone(e.steps)}); s.encounters[kind]=nid;})},"이 스테이지 전용으로 복제")));
+  const encErr=v.filter(x=>x.enc===id&&x.lv==="err");
+  if(encErr.length) wrap.append(h("div",{class:"notice err"},encErr.map(x=>h("div",null,x.msg))));
+
+  e.steps.forEach((st,j)=>{
+    const w=h("div",{class:"wave"});
+    w.append(h("div",{class:"wave-head"},h("b",null,`웨이브 ${j+1}`),
+      h("button",{class:"icon",title:"위로","aria-label":`웨이브 ${j+1} 위로`,disabled:j===0?true:null,onclick:()=>edit(()=>{e.steps.splice(j-1,0,e.steps.splice(j,1)[0]);})},"↑"),
+      h("button",{class:"icon",title:"아래로","aria-label":`웨이브 ${j+1} 아래로`,disabled:j===e.steps.length-1?true:null,onclick:()=>edit(()=>{e.steps.splice(j+1,0,e.steps.splice(j,1)[0]);})},"↓"),
+      h("button",{class:"icon",title:"웨이브 지우기","aria-label":`웨이브 ${j+1} 지우기`,onclick:()=>edit(()=>{e.steps.splice(j,1);})},"✕")));
+    st.enemies.forEach((f,k)=>w.append(foeRow(e,st,f,j,k)));
+    w.append(h("div",{class:"addline"},h("button",{class:"btn small",onclick:()=>edit(()=>{const last=st.enemies[st.enemies.length-1]; st.enemies.push({monster_id:last?last.monster_id:refCat.monsters[0].id});})},"＋ 적 추가")));
+    wrap.append(w);
+  });
+  wrap.append(h("div",{class:"addline"},
+    h("button",{class:"btn small",onclick:()=>edit(()=>{e.steps.push({enemies:[{monster_id:refCat.monsters[0].id}]});})},"＋ 웨이브 추가"),
+    e.steps.length?h("button",{class:"btn small",onclick:()=>edit(()=>{e.steps.push(clone(e.steps[e.steps.length-1]));})},"＋ 마지막 웨이브 복사"):null));
+  return wrap;
+}
+
+function foeRow(e,st,f,j,k){
+  const key=`${e.encounter_id}-${j}-${k}`;
+  const m=h("select",{id:"m-"+key,class:"f-m","aria-label":"몬스터",onchange:ev=>edit(()=>{f.monster_id=ev.target.value;})});
+  if(!refCat.monsters.some(x=>x.id===f.monster_id)) m.append(h("option",{value:f.monster_id,selected:true},f.monster_id+" (없음)"));
+  for(const x of refCat.monsters) m.append(h("option",{value:x.id,selected:x.id===f.monster_id?true:null},`${x.hint||x.id} · 체력 ${x.hp??"?"} 공격 ${x.atk??"?"}`));
+  const en=h("select",{id:"e-"+key,class:"f-e","aria-label":"끝 방식",onchange:ev=>edit(()=>{ if(ev.target.value==="DEFEATED") delete f.ending; else f.ending=ev.target.value; reorder(f); })});
+  for(const [val,lab] of ENDINGS) en.append(h("option",{value:val,selected:(f.ending||"DEFEATED")===val?true:null},lab));
+  const dr=h("select",{id:"d-"+key,class:"f-d","aria-label":"드롭",onchange:ev=>edit(()=>{ if(!ev.target.value) delete f.drop_table_id; else f.drop_table_id=ev.target.value; reorder(f); })});
+  const mon=refCat.monsters.find(x=>x.id===f.monster_id);
+  dr.append(h("option",{value:"",selected:!f.drop_table_id?true:null},"기본 드롭"+(mon?` (${mon.drop||"없음"})`:"")));
+  if(f.drop_table_id&&!refCat.drops.some(x=>x.id===f.drop_table_id)) dr.append(h("option",{value:f.drop_table_id,selected:true},f.drop_table_id+" (없음)"));
+  for(const x of refCat.drops) dr.append(h("option",{value:x.id,selected:x.id===f.drop_table_id?true:null,title:x.summary},x.id==="drop_none"?"드롭 없음 (drop_none)":`${x.id} · ${x.summary}`));
+  const tools=h("div",{class:"tools"},
+    h("button",{class:"icon",title:"앞으로","aria-label":"앞으로",disabled:k===0?true:null,onclick:()=>edit(()=>{st.enemies.splice(k-1,0,st.enemies.splice(k,1)[0]);})},"←"),
+    h("button",{class:"icon",title:"뒤로","aria-label":"뒤로",disabled:k===st.enemies.length-1?true:null,onclick:()=>edit(()=>{st.enemies.splice(k+1,0,st.enemies.splice(k,1)[0]);})},"→"),
+    h("button",{class:"icon",title:"적 지우기","aria-label":"적 지우기",onclick:()=>edit(()=>{st.enemies.splice(k,1);})},"✕"));
+  return h("div",{class:"foe"+(f.ending==="FLED"?" fled":"")},m,en,dr,tools);
+}
+/* 저장소 순서(monster_id, ending, drop_table_id)로 키를 맞춘다 */
+function reorder(f){ const o={monster_id:f.monster_id}; if(f.ending) o.ending=f.ending; if(f.drop_table_id) o.drop_table_id=f.drop_table_id; for(const k of Object.keys(f)) delete f[k]; Object.assign(f,o); }
+
+function addStage(){
+  edit(()=>{
+    const st=sortedStages(); const last=st[st.length-1];
+    const ids=new Set(local.stages.map(s=>s.stage_id));
+    let n=local.stages.length+1, sid; do{ sid="stg_"+String(n).padStart(2,"0"); n++; }while(ids.has(sid));
+    const taken=new Set(local.encounters.map(x=>x.encounter_id));
+    const ns={stage_id:sid,order:(last?Number(last.order)||0:0)+1,background_id:last?last.background_id:refCat.backgrounds[0].id,encounters:{}};
+    for(const k of ["base","evolved"]){
+      const src=last&&last.encounters[k]&&encById(last.encounters[k]);
+      const nid=uniqId(encPrefix(sid)+"_"+k,taken); taken.add(nid);
+      local.encounters.push({encounter_id:nid,steps:src?clone(src.steps):[{enemies:[{monster_id:refCat.monsters[0].id}]}]});
+      ns.encounters[k]=nid;
+    }
+    local.stages.push(ns); open.add(sid);
+  });
+}
+
+/* ---------- 반영 요청 ---------- */
+function requestBox(v){
+  const d=doc(), a=d.apply||{}, errs=v.filter(x=>x.lv==="err").length, changed=changeCount();
+  const memo=h("textarea",{id:"req-note-"+cur,oninput:ev=>{ try{localStorage.setItem("stage-editor-note-"+cur,ev.target.value);}catch(e){} },placeholder:"메모 (선택) — 예: stg_04 늑대를 줄였음. 새 스테이지 이름은 ‘바위 계곡’으로."});
+  try{ memo.value=localStorage.getItem("stage-editor-note-"+cur)||""; }catch(e){}
+  const reqBtn=h("button",{class:"btn primary",id:"req-btn",disabled:(errs||!changed||a.status==="requested"||saving||dirty)?true:null,onclick:async ev=>{
+    ev.currentTarget.disabled=true;
+    try{
+      await flush();
+      const ap={status:"requested",note:((document.getElementById("req-note-"+cur)||memo).value||"").trim(),requested_at:new Date().toISOString(),result:"",commit:"",done_at:""};
+      await db.doc("tables/"+cur).update({apply:ap}); d.apply=ap;
+      try{localStorage.removeItem("stage-editor-note-"+cur);}catch(e){}
+      lastErr=""; render();
+    }catch(e){ showError("반영 요청을 보내지 못했습니다: "+(e&&e.message||e)); }
+  }},"반영 요청");
+  const why=errs?`오류 ${errs}개를 먼저 고쳐야 요청할 수 있습니다.`:!changed?"저장소와 같아서 요청할 것이 없습니다.":a.status==="requested"?"이미 요청했습니다.":`${changed}곳이 바뀌었습니다.`;
+  const revert=confirmRevert
+    ? h("span",{class:"row"},h("span",{class:"hint"},"고친 값을 모두 버릴까요?"),
+        h("button",{class:"btn small danger",onclick:()=>edit(()=>{local=clone(doc().base);})},"버리기"),
+        h("button",{class:"btn small",onclick:()=>{confirmRevert=false;render();}},"취소"))
+    : h("button",{class:"btn",disabled:changed?null:true,onclick:()=>{confirmRevert=true;render();}},"저장소 값으로 되돌리기");
+  return h("section",{class:"req-box"},
+    h("div",{class:"row spread"},h("b",null,"게임에 반영"),h("span",{class:"hint mono"},`기준 커밋 ${d.base_commit||"?"}`)),
+    memo,
+    h("div",{class:"row spread"},h("span",{class:"hint"},why),h("div",{class:"row"},revert,h("button",{class:"btn",onclick:showJson},"JSON 보기"),reqBtn)));
+}
+
+/* ---------- 저장소 형식으로 쓰기 (한 행 한 줄 관례) ---------- */
+const J=x=>JSON.stringify(x);
+function stagesText(d,data){
+  const rows=data.stages.slice().sort((a,b)=>(Number(a.order)||0)-(Number(b.order)||0)).map(s=>{
+    const enc={base:s.encounters.base}; if(s.encounters.evolved) enc.evolved=s.encounters.evolved;
+    return `    {"stage_id": ${J(s.stage_id)}, "order": ${J(s.order)}, "background_id": ${J(s.background_id)},\n     "encounters": {${Object.entries(enc).map(([k,v])=>`${J(k)}: ${J(v)}`).join(", ")}}}`;
+  });
+  return `{\n  "_memo": ${J(d.memo.stages)},\n  "stages": [\n${rows.join(",\n")}\n  ]\n}\n`;
+}
+function foeText(f){ return "{"+Object.entries(f).map(([k,v])=>`${J(k)}: ${J(v)}`).join(", ")+"}"; }
+function encountersText(d,data){
+  const rows=data.encounters.map(e=>`    {"encounter_id": ${J(e.encounter_id)}, "steps": [\n${e.steps.map(s=>`      {"enemies": [${s.enemies.map(foeText).join(", ")}]}`).join(",\n")}\n    ]}`);
+  return `{\n  "_memo": ${J(d.memo.encounters)},\n  "encounters": [\n${rows.join(",\n")}\n  ]\n}\n`;
+}
+function showJson(){
+  const d=doc();
+  $("#json-title").textContent=d.label+" — 반영될 파일";
+  $("#json-p1").textContent=d.dir+"/stages.json"; $("#json-1").value=stagesText(d,local);
+  $("#json-p2").textContent=d.dir+"/encounters.json"; $("#json-2").value=encountersText(d,local);
+  $("#json-overlay").hidden=false; $("#json-close").focus();
+}
+$("#json-close").addEventListener("click",()=>{$("#json-overlay").hidden=true;});
+$("#json-overlay").addEventListener("click",e=>{ if(e.target.id==="json-overlay") e.target.hidden=true; });
+for(const n of ["1","2"]) $("#copy-"+n).addEventListener("click",async ev=>{
+  const ta=$("#json-"+n), b=ev.currentTarget;
+  try{ await navigator.clipboard.writeText(ta.value); b.textContent="복사함"; }
+  catch(e){ ta.focus(); ta.select(); b.textContent="선택함 — 길게 눌러 복사"; }
+  setTimeout(()=>{b.textContent="복사";},1800);
+});
+
+/* ---------- 탭 ---------- */
+$("#tabs").addEventListener("click",async e=>{
+  const b=e.target.closest("button[data-set]"); if(!b||b.dataset.set===cur) return;
+  if(dirty){ clearTimeout(saveTimer); await flush(); }
+  cur=b.dataset.set; try{localStorage.setItem("stage-editor-tab",cur);}catch(_){}
+  local=sets[cur]?clone(sets[cur].draft):null; confirmRevert=false; lastErr=""; render();
+});
+
+/* ---------- 시작 ---------- */
+async function start(){
+  const timer=setTimeout(()=>{ if(!refCat||!sets[cur]) $("#app").replaceChildren(h("div",{class:"empty"},"표를 불러오지 못했습니다. 연결을 확인하고 페이지를 다시 열어 주세요.")); },10000);
+  const c=window.claude&&window.claude.use?await window.claude.use("db"):null;
+  if(!c){ clearTimeout(timer); db=null; render(); return; }
+  db=c;
+  db.doc("ref/catalog").onSnapshot(s=>{
+    const data=s.exists?s.data():null, sig=JSON.stringify(data);
+    if(refCat&&sig===catalogSig) return; catalogSig=sig;
+    refCat=data; if(refCat&&sets[cur]) clearTimeout(timer); softRender(); },err=>showError("기준 표를 읽지 못했습니다: "+err.message));
+  db.collection("tables").onSnapshot(q=>{
+    const next={}; for(const s of q.docs) next[s.id]=s.data();
+    const sig=JSON.stringify(next);
+    if(local&&sig===tablesSig) return; tablesSig=sig;
+    for(const id of Object.keys(next)) sets[id]=next[id];
+    const d=sets[cur];
+    if(!local&&d) local=clone(d.draft);
+    if(refCat&&d) clearTimeout(timer);
+    softRender();
+  },err=>showError("표를 읽지 못했습니다: "+err.message));
+}
+start();
+})();
+</script>
+
+
+</body></html>

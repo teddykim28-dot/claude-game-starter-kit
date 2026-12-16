@@ -1,0 +1,1699 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>화면 구도 보드</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* 레이아웃: 세로 게임 화면(720×1280) 한 장을 작업 매트 위에 올린 도면. 폰은 위 보드바 · 가운데 캔버스 · 아래 도구, 넓은 화면은 오른쪽에 속성 패널 */
+:root {
+  --bg: #e9ecef;
+  --mat: #dde2e7;
+  --panel: #ffffff;
+  --line: #cfd5db;
+  --ink: #1b2228;
+  --muted: #5b6570;
+  --accent: #1f6480;
+  --accent-ink: #ffffff;
+  --accent-soft: #dcebf1;
+  --frame: #fbfbfa;
+  --frame-line: #8b96a1;
+  --grid: #e6e9ec;
+  --grid-strong: #d3d9df;
+  --sel: #1f6480;
+  --ally: #2c68cf;
+  --enemy: #cf3f35;
+  --ui: #56677a;
+  --prop: #24895a;
+  --memo: #b97c06;
+  --danger: #c0392b;
+  --font-ui: "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --font-num: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --r: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161a; --mat: #0d1013; --panel: #1a1f24; --line: #2b3239; --ink: #e5e9ec; --muted: #97a1ab;
+    --accent: #69b1cd; --accent-ink: #0b1a20; --accent-soft: #1b3440;
+    --frame: #181d22; --frame-line: #5d6874; --grid: #20262c; --grid-strong: #2a3138; --sel: #69b1cd;
+    --ally: #6c9ff0; --enemy: #ef7468; --ui: #9eabb8; --prop: #5ac08a; --memo: #e3b04a; --danger: #ef7468;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161a; --mat: #0d1013; --panel: #1a1f24; --line: #2b3239; --ink: #e5e9ec; --muted: #97a1ab;
+  --accent: #69b1cd; --accent-ink: #0b1a20; --accent-soft: #1b3440;
+  --frame: #181d22; --frame-line: #5d6874; --grid: #20262c; --grid-strong: #2a3138; --sel: #69b1cd;
+  --ally: #6c9ff0; --enemy: #ef7468; --ui: #9eabb8; --prop: #5ac08a; --memo: #e3b04a; --danger: #ef7468;
+  color-scheme: dark;
+}
+html { box-sizing: border-box; height: 100%; }
+*, *::before, *::after { box-sizing: inherit; }
+body { height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font-ui); overflow: hidden; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.app {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas: "top" "stage" "tools";
+}
+@media (min-width: 900px) {
+  .app {
+    grid-template-columns: 1fr 320px;
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas: "top top" "stage ins" "tools ins";
+  }
+}
+
+/* 위: 보드바 */
+.top {
+  grid-area: top;
+  display: flex; align-items: center; gap: 8px;
+  padding-block: 8px;
+  padding-left: max(12px, env(safe-area-inset-left, 0px));
+  padding-right: max(12px, env(safe-area-inset-right, 0px));
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+.board-pick { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.board-pick select {
+  width: 100%; min-width: 0; font-size: 16px; font-weight: 700;
+  border: 0; background: transparent; padding: 2px 0; text-overflow: ellipsis;
+}
+.board-sub { font-size: 12px; color: var(--muted); display: flex; gap: 8px; align-items: center; min-width: 0; white-space: nowrap; overflow: hidden; }
+.pill { font-size: 11.5px; padding: 1px 7px; border-radius: 99px; background: var(--accent-soft); color: var(--accent); letter-spacing: .02em; }
+.pill.warn { background: color-mix(in srgb, var(--memo) 18%, transparent); color: var(--memo); }
+.pill.bad { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+.sys { font-family: var(--font-num); font-size: 11.5px; }
+.icon-btn {
+  width: 40px; height: 40px; flex: none; display: grid; place-items: center;
+  border: 1px solid var(--line); border-radius: var(--r); background: var(--panel);
+}
+.icon-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.icon-btn:disabled { opacity: .4; cursor: default; }
+
+/* 가운데: 캔버스 */
+.stage-wrap { grid-area: stage; position: relative; background: var(--mat); min-height: 0; overflow: hidden; }
+#stage { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; display: block; }
+#stage [data-id] { cursor: move; }
+#stage [data-h] { cursor: grab; }
+.viewctl {
+  position: absolute; right: max(10px, env(safe-area-inset-right, 0px)); top: 10px;
+  display: flex; gap: 6px; align-items: center;
+}
+.viewctl .icon-btn { width: 36px; height: 36px; background: color-mix(in srgb, var(--panel) 92%, transparent); }
+.zoom { font-family: var(--font-num); font-size: 11.5px; color: var(--muted); min-width: 40px; text-align: center; background: color-mix(in srgb, var(--panel) 85%, transparent); border-radius: 6px; padding: 3px 4px; }
+.canvas-tag {
+  position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); top: 12px;
+  font-family: var(--font-num); font-size: 11px; color: var(--muted); letter-spacing: .04em;
+  background: color-mix(in srgb, var(--panel) 85%, transparent); padding: 3px 7px; border-radius: 6px;
+}
+.overlay {
+  position: absolute; inset: 0; display: grid; place-items: center; padding: 24px;
+  pointer-events: none;
+}
+.overlay .card {
+  pointer-events: auto; max-width: 340px; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 14px; padding: 20px; display: grid; gap: 12px; text-align: left;
+  box-shadow: 0 8px 30px rgb(0 0 0 / .12);
+}
+.overlay h2 { margin: 0; font-size: 17px; text-wrap: balance; }
+.overlay p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+
+/* 아래: 도구 */
+.tools {
+  grid-area: tools;
+  display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
+  padding-block: 6px 8px;
+  padding-left: max(8px, env(safe-area-inset-left, 0px));
+  padding-right: max(8px, env(safe-area-inset-right, 0px));
+  background: var(--panel); border-top: 1px solid var(--line);
+}
+.tool {
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 6px 2px; border: 1px solid transparent; border-radius: var(--r); background: transparent;
+  font-size: 12px; color: var(--muted);
+}
+.tool svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tool[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 35%, transparent); font-weight: 700; }
+.tool:disabled { opacity: .35; cursor: default; }
+@media (min-width: 900px) {
+  .tools { max-width: 560px; justify-self: center; width: 100%; border-top: 0; background: transparent; }
+  .tool { background: var(--panel); border-color: var(--line); }
+}
+
+/* 속성 패널 */
+.ins {
+  grid-area: stage; align-self: end; z-index: 5;
+  margin: 0 max(8px, env(safe-area-inset-right, 0px)) 8px max(8px, env(safe-area-inset-left, 0px));
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+  box-shadow: 0 -4px 24px rgb(0 0 0 / .14);
+  padding: 10px 12px;
+  display: grid; gap: 8px; max-height: 55%; overflow-y: auto; min-width: 0;
+}
+.ins details { display: grid; gap: 8px; }
+.ins summary { font-size: 12.5px; color: var(--accent); cursor: pointer; padding: 2px 0; }
+.ins details[open] > summary { margin-bottom: 8px; }
+.ins details > .field + .field, .ins details > .field + .row { margin-top: 8px; }
+.ins-head .btn { padding: 5px 10px; }
+@media (min-width: 900px) {
+  .ins { grid-area: ins; align-self: stretch; z-index: auto; margin: 0; border-radius: 0; box-shadow: none; border: 0; border-left: 1px solid var(--line); max-height: none; align-content: start; padding: 16px; }
+  .ins[hidden] { display: grid !important; }
+  .ins[hidden] > * { display: none; }
+  .ins[hidden]::before { content: "도형을 누르면 여기서 이름·색·좌표를 고칠 수 있습니다."; color: var(--muted); font-size: 13.5px; line-height: 1.6; }
+}
+.ins-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ins-head b { font-size: 14px; }
+.ins-head .sid { font-family: var(--font-num); font-size: 11px; color: var(--muted); }
+.lbl { font-size: 11.5px; color: var(--muted); letter-spacing: .03em; }
+.field { display: grid; gap: 4px; min-width: 0; }
+textarea, input[type="text"], input[type="number"] {
+  width: 100%; min-width: 0; font-size: 16px; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
+}
+textarea { resize: vertical; min-height: 44px; line-height: 1.45; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 99px;
+  border: 1px solid var(--line); background: transparent; font-size: 13px;
+}
+.tag i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); display: inline-block; }
+.tag[aria-pressed="true"] { border-color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); font-weight: 700; }
+.nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.nums input { font-family: var(--font-num); font-size: 15px; padding: 6px 6px; font-variant-numeric: tabular-nums; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; }
+.btn {
+  padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel);
+  font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px;
+}
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.btn.danger { color: var(--danger); }
+.btn.danger.armed { background: var(--danger); color: #fff; border-color: var(--danger); }
+.size-row { display: flex; align-items: center; gap: 8px; }
+.size-row input[type="range"] { flex: 1; min-width: 0; accent-color: var(--accent); }
+.size-row output { font-family: var(--font-num); font-size: 13px; min-width: 34px; text-align: right; }
+
+/* 시트 */
+.sheet-back { position: fixed; inset: 0; background: rgb(0 0 0 / .35); z-index: 20; display: grid; align-items: end; justify-items: center; }
+@media (min-width: 640px) { .sheet-back { align-items: center; } }
+.sheet {
+  width: 100%; max-width: 480px; background: var(--panel); border-radius: 16px 16px 0 0;
+  padding-block: 18px max(18px, env(safe-area-inset-bottom, 0px));
+  padding-left: max(18px, env(safe-area-inset-left, 0px));
+  padding-right: max(18px, env(safe-area-inset-right, 0px));
+  display: grid; gap: 14px; max-height: 88vh; overflow-y: auto;
+}
+@media (min-width: 640px) { .sheet { border-radius: 16px; } }
+.sheet h2 { margin: 0; font-size: 17px; }
+.sheet .hint { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
+.sheet-foot { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.legend { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+select#nSpec, select#bSystem { width: 100%; min-width: 0; font-size: 16px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.req { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); }
+.req textarea { background: var(--panel); font-size: 14px; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg label, .chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; }
+.seg label { padding: 6px 10px; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); cursor: pointer; }
+.seg label:has(input:checked) { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.seg label:has(input:disabled) { opacity: .45; cursor: default; }
+.seg input, .chk input { accent-color: var(--accent); margin: 0; }
+.hint a { color: var(--accent); }
+.legend code { font-family: var(--font-num); font-size: 12px; color: var(--ink); }
+
+/* 그림 요청: Claude가 남긴 '이 화면을 그려 주세요' 목록 */
+.icon-btn { position: relative; }
+.badge {
+  position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 5px;
+  border-radius: 99px; background: var(--memo); color: var(--panel);
+  font: 700 11px/18px var(--font-num); text-align: center; font-variant-numeric: tabular-nums;
+}
+.ask-list { display: grid; gap: 10px; }
+.ask-group { font-size: 12px; color: var(--muted); letter-spacing: .03em; margin-top: 4px; }
+.ask {
+  display: grid; gap: 6px; padding: 12px; border: 1px solid var(--line); border-radius: 12px;
+  border-left: 4px solid var(--st, var(--line)); background: var(--bg); min-width: 0;
+}
+.ask[data-st="open"] { --st: var(--memo); }
+.ask[data-st="drawn"] { --st: var(--accent); }
+.ask[data-st="applied"] { --st: var(--prop); }
+.ask-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.ask-head b { font-size: 14.5px; }
+.ask p { margin: 0; font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.ask .why { color: var(--muted); font-size: 13px; }
+.ask .consts { font-family: var(--font-num); font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere; }
+.ask .resp { font-size: 13px; color: var(--prop); }
+.ask .row .btn { padding: 6px 10px; font-size: 13px; }
+.ask-box { display: grid; gap: 8px; padding: 12px; border: 1px solid color-mix(in srgb, var(--memo) 45%, var(--line)); border-radius: 12px; }
+.ask-box p { margin: 0; font-size: 13.5px; line-height: 1.55; overflow-wrap: anywhere; }
+.empty-asks { margin: 0; font-size: 13.5px; color: var(--muted); line-height: 1.6; }
+
+/* 게임 화면: 목록 · 흐름도 · 눌러 보기 · 연출 메모 */
+.icon-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+@media (max-width: 420px) { .top { gap: 5px; } .top .icon-btn { width: 36px; height: 36px; } }
+.sheet.wide { max-width: 760px; }
+.tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--line); }
+.tabs button { flex: 1; padding: 9px 6px; border: 0; border-bottom: 2px solid transparent; background: transparent; font-size: 14px; color: var(--muted); }
+.tabs button[aria-selected="true"] { color: var(--accent); border-bottom-color: var(--accent); font-weight: 700; }
+#scBody { display: grid; gap: 12px; min-width: 0; }
+.scr-sum { display: flex; flex-wrap: wrap; gap: 6px; }
+.scr {
+  display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--bg); min-width: 0; cursor: pointer;
+}
+.scr.cur { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.scr-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; min-width: 0; }
+.scr-head b { font-size: 14.5px; }
+.scr-links { font-size: 12.5px; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
+.scr-links .p { color: var(--memo); }
+.scr .row .btn { padding: 5px 10px; font-size: 13px; }
+.flow-wrap { overflow: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); max-height: 62vh; -webkit-overflow-scrolling: touch; }
+.flow-wrap svg { display: block; }
+.flow-wrap [data-go-screen] { cursor: pointer; }
+.link-row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center;
+  padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 13.5px; min-width: 0;
+}
+.link-row.prop { border-style: dashed; border-color: color-mix(in srgb, var(--memo) 60%, var(--line)); }
+.link-row small { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; margin-top: 2px; }
+.link-row .btn { padding: 5px 10px; font-size: 13px; }
+.form-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+select.inp { width: 100%; min-width: 0; font-size: 16px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.req select.inp, .req input[type="text"], .req textarea { background: var(--panel); }
+.code-note {
+  font: 12.5px/1.55 var(--font-ui); color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 0;
+}
+.sec { display: grid; gap: 8px; min-width: 0; }
+.sec > h3 { margin: 4px 0 0; font-size: 14px; }
+.playbar {
+  position: absolute; left: max(10px, env(safe-area-inset-left, 0px)); right: max(10px, env(safe-area-inset-right, 0px)); bottom: 10px;
+  display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center; pointer-events: none;
+}
+.playbar > * { pointer-events: auto; }
+.playbar .btn { box-shadow: 0 2px 10px rgb(0 0 0 / .14); }
+.playbar .btn small { font-size: 11.5px; opacity: .8; }
+
+.toast {
+  position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%);
+  background: var(--ink); color: var(--bg); padding: 8px 14px; border-radius: 99px; font-size: 13.5px;
+  z-index: 30; max-width: calc(100% - 32px); text-align: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toast { animation: rise .18s ease-out; }
+  @keyframes rise { from { transform: translate(-50%, 8px); opacity: 0; } }
+}
+</style>
+
+<div class="app" id="app">
+  <header class="top">
+    <div class="board-pick">
+      <label class="lbl" for="boardSel" hidden>보드</label>
+      <select id="boardSel" aria-label="보드 고르기"></select>
+      <div class="board-sub"><span id="status" class="pill">불러오는 중</span><span id="sysLabel" class="sys"></span><span id="countLabel"></span></div>
+    </div>
+    <button class="icon-btn" id="askBtn" title="그림 요청" aria-label="그림 요청"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg><span class="badge" id="askBadge" hidden></span></button>
+    <button class="icon-btn" id="scrBtn" title="게임 화면 (목록·흐름도·연결)" aria-label="게임 화면 목록" hidden><svg viewBox="0 0 24 24"><rect x="3" y="4" width="7" height="12" rx="1.5"/><rect x="14" y="8" width="7" height="12" rx="1.5"/><path d="M10 9h4M12.5 7.5L14 9l-1.5 1.5"/></svg><span class="badge" id="scrBadge" hidden></span></button>
+    <button class="icon-btn" id="newBtn" title="새 보드" aria-label="새 보드"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="icon-btn" id="boardBtn" title="보드 정보" aria-label="보드 정보"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button>
+    <button class="icon-btn" id="exportBtn" title="내보내기" aria-label="내보내기"><svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></button>
+  </header>
+
+  <main class="stage-wrap" id="wrap">
+    <svg id="stage" xmlns="http://www.w3.org/2000/svg" aria-label="게임 화면 캔버스">
+      <defs id="defs"></defs>
+      <g id="world">
+        <rect id="frame" x="0" y="0" width="720" height="1280" rx="4"></rect>
+        <rect id="gridRect" x="0" y="0" width="720" height="1280" fill="url(#gridPat)"></rect>
+        <line id="midLine" x1="360" y1="0" x2="360" y2="1280" stroke-dasharray="6 8"></line>
+        <image id="bgImg" x="0" y="0" width="720" height="1280" preserveAspectRatio="xMidYMid meet" visibility="hidden" pointer-events="none"></image>
+        <g id="shapes"></g>
+        <g id="overlay"></g>
+      </g>
+    </svg>
+    <div class="canvas-tag" id="canvasTag">720 × 1280 · 세로</div>
+    <div class="viewctl">
+      <span class="zoom" id="zoomLabel">100%</span>
+      <button class="icon-btn" id="playBtn" title="눌러 보기 — 버튼을 눌러 다음 화면으로" aria-label="눌러 보기" aria-pressed="false" hidden><svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg></button>
+      <button class="icon-btn" id="undoBtn" title="되돌리기 (Ctrl+Z)" aria-label="되돌리기"><svg viewBox="0 0 24 24"><path d="M9 7H5V3"/><path d="M5.5 7A8 8 0 1 1 4 13"/></svg></button>
+      <button class="icon-btn" id="redoBtn" title="다시 하기 (Ctrl+Y)" aria-label="다시 하기"><svg viewBox="0 0 24 24"><path d="M15 7h4V3"/><path d="M18.5 7A8 8 0 1 0 20 13"/></svg></button>
+      <button class="icon-btn" id="fitBtn" title="화면에 맞춤" aria-label="화면에 맞춤"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+    </div>
+    <div class="overlay" id="overlayMsg" hidden><div class="card" id="overlayCard"></div></div>
+    <div class="playbar" id="playbar" hidden></div>
+  </main>
+
+  <section class="ins" id="ins" hidden aria-label="선택한 도형">
+    <div class="ins-head"><span><b id="insType">박스</b> <span class="sid" id="insId"></span></span><button class="btn danger" id="delBtn">삭제</button></div>
+    <div class="field">
+      <label class="lbl" for="insLabel">이름 · 설명 (줄바꿈 가능)</label>
+      <textarea id="insLabel" rows="1" placeholder="예: 플레이어, 적 A, 체력 바"></textarea>
+    </div>
+    <div class="tags" id="insTags" aria-label="구분"></div>
+    <div class="field" id="insLinkWrap" hidden>
+      <label class="lbl" for="insLink">누르면 이동 (제안)</label>
+      <select id="insLink" class="inp"></select>
+      <span class="lbl" id="insLinkInfo"></span>
+    </div>
+    <details id="insMore">
+    <summary>좌표 · 글자 크기 · 순서</summary>
+    <div class="field">
+      <span class="lbl" id="numsLbl">위치 · 크기 (게임 px)</span>
+      <div class="nums">
+        <input type="number" id="nA" inputmode="numeric" aria-label="x">
+        <input type="number" id="nB" inputmode="numeric" aria-label="y">
+        <input type="number" id="nC" inputmode="numeric" aria-label="너비">
+        <input type="number" id="nD" inputmode="numeric" aria-label="높이">
+      </div>
+    </div>
+    <div class="field">
+      <label class="lbl" for="insSize">글자 크기</label>
+      <div class="size-row"><input type="range" id="insSize" min="12" max="96" step="2"><output id="insSizeOut">26</output></div>
+    </div>
+    <div class="row">
+      <button class="btn" id="dupBtn">복제</button>
+      <button class="btn" id="frontBtn">맨 앞으로</button>
+      <button class="btn" id="backBtn">맨 뒤로</button>
+    </div>
+    </details>
+  </section>
+
+  <nav class="tools" id="tools" aria-label="도구">
+    <button class="tool" data-tool="select" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 2-3 6z"/></svg>선택</button>
+    <button class="tool" data-tool="rect" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2"/></svg>박스</button>
+    <button class="tool" data-tool="circle" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/></svg>원</button>
+    <button class="tool" data-tool="text" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M5 6V4h14v2M12 4v16M9 20h6"/></svg>글자</button>
+    <button class="tool" data-tool="arrow" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 19L19 5M11 5h8v8"/></svg>화살표</button>
+  </nav>
+</div>
+
+<div class="sheet-back" id="boardSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bsTitle">
+    <h2 id="bsTitle">보드 정보</h2>
+    <div class="field"><label class="lbl" for="bTitle">보드 이름</label><input type="text" id="bTitle" placeholder="예: 전투 기본 구도"></div>
+    <div class="field"><label class="lbl" for="bSystem">관련 명세</label><select id="bSystem"></select></div>
+    <p class="hint" id="bSpecInfo"></p>
+    <div class="ask-box" id="bAskBox" hidden></div>
+    <div class="field"><label class="lbl" for="bNote">메모 — 이 구도로 확인하고 싶은 것</label><textarea id="bNote" rows="4" placeholder="예: 적이 셋일 때 플레이어 공격 범위가 겹치는지"></textarea></div>
+    <div class="req">
+      <span class="lbl">다른 세션에 보낼 문장</span>
+      <div class="seg" role="radiogroup" aria-label="반영할 곳">
+        <label><input type="radio" name="reqTarget" id="reqPlan" value="plan" checked> [기획] 페이지에 참고 자료로</label>
+        <label><input type="radio" name="reqTarget" id="reqSpec" value="spec"> 명세에 반영</label>
+      </div>
+      <label class="chk"><input type="checkbox" id="reqFreeze" checked> 반영 시점 상태를 고정본 보드로 복사</label>
+      <textarea id="reqText" rows="6" readonly aria-label="보낼 문장"></textarea>
+      <div class="row"><button class="btn primary" id="reqCopy">문장 복사</button></div>
+    </div>
+    <p class="hint">바꾼 내용은 바로 저장됩니다. 복사한 문장을 PC나 폰의 다른 Claude 세션에 붙여 넣으면 그 세션이 이 보드를 읽어 Notion에 반영합니다.</p>
+    <div class="sheet-foot">
+      <button class="btn danger" id="bDelete">보드 삭제</button>
+      <button class="btn primary" id="bClose">닫기</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-back" id="newSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="nsTitle">
+    <h2 id="nsTitle">새 보드</h2>
+    <div class="field"><label class="lbl" for="nSpec">명세 고르기</label><select id="nSpec"></select></div>
+    <div class="field" id="nFreeWrap" hidden><label class="lbl" for="nFree">보드 이름</label><input type="text" id="nFree" placeholder="예: 공방 첫 화면"></div>
+    <div class="field" id="nSuffixWrap"><label class="lbl" for="nSuffix">덧붙일 말 (선택, 같은 명세로 여러 장 그릴 때)</label><input type="text" id="nSuffix" placeholder="예: 적 3명, 결과 화면"></div>
+    <p class="hint">보드 이름: <b id="nPreview"></b></p>
+    <p class="hint" id="nSpecHint"></p>
+    <div class="sheet-foot"><button class="btn" id="nCancel">취소</button><button class="btn primary" id="nCreate">만들기</button></div>
+  </div>
+</div>
+
+<div class="sheet-back" id="askSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="asTitle">
+    <h2 id="asTitle">그림 요청</h2>
+    <p class="hint">작업 중인 Claude가 화면 배치를 정하지 못해 남긴 요청입니다. 기다리지 않고 임시값으로 진행 중이니, 시간 날 때 그려 주세요. '다 그렸음'을 누르면 다음 /next가 위치·크기 임시값에 반영합니다.</p>
+    <div class="ask-list" id="askList"></div>
+    <div class="sheet-foot"><span></span><button class="btn" id="asClose">닫기</button></div>
+  </div>
+</div>
+
+<div class="sheet-back" id="scrSheet" hidden>
+  <div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="scTitle">
+    <h2 id="scTitle">게임 화면</h2>
+    <div class="tabs" role="tablist" id="scTabs">
+      <button role="tab" data-tab="here" aria-selected="false">이 화면</button>
+      <button role="tab" data-tab="list" aria-selected="false">목록</button>
+      <button role="tab" data-tab="flow" aria-selected="false">흐름도</button>
+    </div>
+    <div id="scBody"></div>
+    <div class="sheet-foot"><span></span><button class="btn" id="scClose">닫기</button></div>
+  </div>
+</div>
+
+<div class="sheet-back" id="exportSheet" hidden>
+  <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="exTitle">
+    <h2 id="exTitle">내보내기</h2>
+    <p class="hint">Claude는 저장된 보드를 직접 읽으므로 따로 올리지 않아도 됩니다. Notion이나 다른 곳에 붙일 때만 쓰세요.</p>
+    <div class="row">
+      <button class="btn primary" id="pngBtn">PNG 그림 저장</button>
+      <button class="btn" id="jsonBtn">좌표 데이터(JSON) 복사</button>
+    </div>
+    <textarea id="jsonOut" rows="6" readonly hidden aria-label="좌표 데이터"></textarea>
+    <div class="legend">
+      <span>좌표 기준: 왼쪽 위가 <code>(0, 0)</code>, 단위는 게임 px(가로 720 · 세로 1280).</span>
+      <span>박스·원은 <code>x, y, w, h</code>(왼쪽 위와 크기), 글자는 <code>x, y</code>, 화살표는 <code>x1, y1 → x2, y2</code>.</span>
+    </div>
+    <div class="sheet-foot"><span></span><button class="btn" id="exClose">닫기</button></div>
+  </div>
+</div>
+
+<script>
+(() => {
+"use strict";
+const W = 720, H = 1280, SNAP = 10, MIN = 20;
+const TAGS = [["ally", "아군"], ["enemy", "적"], ["ui", "UI"], ["prop", "오브젝트"], ["memo", "메모"]];
+const TAG_KEYS = TAGS.map(t => t[0]);
+const TYPE_NAME = { rect: "박스", circle: "원", text: "글자", arrow: "화살표" };
+const SVG_FONT = "'Noto Sans KR','Malgun Gothic','Apple SD Gothic Neo',sans-serif";
+const LS_BOARDS = "screen-board:local-boards", LS_LAST = "screen-board:last";
+const ARTIFACT_URL = "__SCREEN_BOARD_URL__";
+const SPEC_GROUPS = [["명세 단계", ["초안", "명세 검토"]], ["구현 준비 · 구현 중", ["구현 준비", "구현 중", "코드 리뷰"]], ["검증 완료", ["검증 완료"]], ["보류", ["보류"]]];
+
+const $ = s => document.querySelector(s);
+const stage = $("#stage"), world = $("#world"), shapesG = $("#shapes"), overlayG = $("#overlay");
+
+const S = {
+  boards: new Map(), specs: new Map(), asks: new Map(), cur: null, sel: null, tool: "select", lastTag: "ally",
+  view: { s: 1, tx: 0, ty: 0, fit: true },
+  mode: "loading", loaded: false, stale: false, canWrite: true,
+  dirty: new Set(), saving: new Set(), again: new Set(), timers: new Map(), hist: new Map(),
+  lastSavedAt: 0,
+  screens: new Map(), play: false, trail: [], playChoice: null, scrTab: "list", scrPending: false,
+};
+let db = null, pal = {}, loadTimer = null;
+
+/* ---------- 작은 도구 ---------- */
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const snap = v => S.snapOn === false ? Math.round(v) : Math.round(v / SNAP) * SNAP;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const clone = o => JSON.parse(JSON.stringify(o));
+const num = (v, d) => (typeof v === "number" && isFinite(v)) ? Math.round(v) : d;
+const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+
+function board() { return S.boards.get(S.cur) || null; }
+function shape(id) { const b = board(); return b ? b.shapes.find(s => s.id === id) || null : null; }
+
+function fixShape(s) {
+  const t = s.type;
+  const o = { id: typeof s.id === "string" && s.id ? s.id : uid("s"), type: t,
+    tag: TAG_KEYS.includes(s.tag) ? s.tag : "ui", label: typeof s.label === "string" ? s.label : "",
+    size: clamp(num(s.size, t === "text" ? 32 : 26), 8, 160) };
+  if (t === "arrow") { o.x1 = num(s.x1, 260); o.y1 = num(s.y1, 640); o.x2 = num(s.x2, 460); o.y2 = num(s.y2, 640); }
+  else { o.x = num(s.x, 300); o.y = num(s.y, 600); if (t !== "text") { o.w = Math.max(MIN, num(s.w, 160)); o.h = Math.max(MIN, num(s.h, 120)); } }
+  return o;
+}
+function normBoard(id, d) {
+  d = d || {};
+  return {
+    id, title: String(d.title || "이름 없는 보드"), system: String(d.system || ""), note: String(d.note || ""),
+    shapes: Array.isArray(d.shapes) ? d.shapes.filter(s => s && TYPE_NAME[s.type]).map(fixShape) : [],
+    createdAt: +d.createdAt || 0, updatedAt: +d.updatedAt || 0, updatedBy: String(d.updatedBy || ""),
+    ask: String(d.ask || ""), draft: d.draft === true,
+  };
+}
+function toDoc(b) {
+  return { schema: 1, title: b.title, system: b.system, note: b.note, canvas: { w: W, h: H, origin: "top-left", unit: "game px" },
+    shapes: b.shapes, createdAt: b.createdAt || Date.now(), updatedAt: b.updatedAt || Date.now(), updatedBy: b.updatedBy || "page",
+    ask: b.ask || "", draft: !!b.draft };
+}
+
+/* ---------- 되돌리기 ---------- */
+let pre = null;
+function hist() { let h = S.hist.get(S.cur); if (!h) { h = { u: [], r: [] }; S.hist.set(S.cur, h); } return h; }
+function begin() { const b = board(); if (b && pre == null) pre = JSON.stringify(b.shapes); }
+function commit() {
+  const b = board(); if (!b || pre == null) { pre = null; return; }
+  const now = JSON.stringify(b.shapes);
+  if (now !== pre) { const h = hist(); h.u.push(pre); if (h.u.length > 80) h.u.shift(); h.r.length = 0; touch(b); }
+  pre = null; renderButtons();
+}
+function touch(b) { b.updatedAt = Date.now(); b.updatedBy = "page"; markDirty(b.id); }
+function undo() {
+  const b = board(), h = hist(); if (!b || !h.u.length || !S.canWrite) return;
+  h.r.push(JSON.stringify(b.shapes)); b.shapes = JSON.parse(h.u.pop());
+  if (S.sel && !shape(S.sel)) S.sel = null; touch(b); render();
+}
+function redo() {
+  const b = board(), h = hist(); if (!b || !h.r.length || !S.canWrite) return;
+  h.u.push(JSON.stringify(b.shapes)); b.shapes = JSON.parse(h.r.pop());
+  if (S.sel && !shape(S.sel)) S.sel = null; touch(b); render();
+}
+
+/* ---------- 저장 ---------- */
+function markDirty(id) {
+  S.dirty.add(id); clearTimeout(S.timers.get(id));
+  S.timers.set(id, setTimeout(() => flush(id), 700)); renderStatus();
+}
+function saveLocal() {
+  const all = {}; S.boards.forEach((b, id) => { all[id] = toDoc(b); });
+  lsSet(LS_BOARDS, JSON.stringify(all));
+}
+async function writeRetry(fn) {
+  try { return await fn(); }
+  catch (e) {
+    if (e && e.code === "unavailable") { await new Promise(r => setTimeout(r, 400 + Math.random() * 900)); return await fn(); }
+    throw e;
+  }
+}
+async function flush(id) {
+  clearTimeout(S.timers.get(id)); S.timers.delete(id);
+  if (S.mode !== "db") { saveLocal(); S.dirty.delete(id); S.lastSavedAt = Date.now(); renderStatus(); return; }
+  if (!S.canWrite) return;
+  if (S.saving.has(id)) { S.again.add(id); return; }
+  const b = S.boards.get(id); if (!b) { S.dirty.delete(id); renderStatus(); return; }
+  S.saving.add(id); S.dirty.delete(id); renderStatus();
+  try { await writeRetry(() => db.doc("boards/" + id).set(toDoc(b))); S.lastSavedAt = Date.now(); }
+  catch (e) { S.dirty.add(id); writeFailed(e); }
+  finally { S.saving.delete(id); if (S.again.delete(id)) flush(id); renderStatus(); }
+}
+function flushAll() { [...S.dirty].forEach(id => flush(id)); }
+function writeFailed(e) {
+  const code = e && e.code;
+  if (code === "invalid_argument" || code === "not_granted" || code === "revoked") {
+    S.canWrite = false; toast("이 보드는 고칠 권한이 없어 읽기 전용으로 열었습니다."); render();
+  } else if (code === "quota_exceeded") toast("저장 공간이 가득 찼습니다. 쓰지 않는 보드를 지운 뒤 다시 시도하세요.");
+  else toast("저장하지 못했습니다. 연결을 확인하면 다음 변경 때 다시 저장합니다.");
+}
+
+/* ---------- 불러오기 ---------- */
+function sortedBoards() {
+  return [...S.boards.values()].sort((a, b) => (a.createdAt - b.createdAt) || a.id.localeCompare(b.id));
+}
+function pickBoard() {
+  const last = lsGet(LS_LAST);
+  if (last && S.boards.has(last)) { S.cur = last; return; }
+  const list = sortedBoards(); S.cur = list.length ? list[list.length - 1].id : null;
+}
+function onBoards(snap) {
+  if (!snap.metadata.fromCache) { clearTimeout(loadTimer); S.stale = false; S.loaded = true; }
+  const seen = new Set();
+  for (const d of snap.docs) {
+    if (!d.exists) continue;
+    seen.add(d.id);
+    const local = S.boards.get(d.id);
+    if (local && (S.dirty.has(d.id) || S.saving.has(d.id) || (d.id === S.cur && (act || pre != null)))) continue;
+    const remote = normBoard(d.id, d.data());
+    if (local && remote.updatedAt < local.updatedAt) continue;
+    S.boards.set(d.id, remote);
+  }
+  if (!snap.metadata.fromCache) {
+    for (const id of [...S.boards.keys()]) if (!seen.has(id) && !S.dirty.has(id) && !S.saving.has(id)) S.boards.delete(id);
+  }
+  if (!S.cur || !S.boards.has(S.cur)) { pickBoard(); S.sel = null; fit(); }
+  if (S.sel && !shape(S.sel)) S.sel = null;
+  render();
+}
+async function start() {
+  readPalette(); fit(); render();
+  let use = null;
+  try { use = window.claude && window.claude.use ? window.claude.use.bind(window.claude) : null; } catch (e) {}
+  if (use) { try { db = await use("db"); } catch (e) { db = null; } }
+  if (db) {
+    S.mode = "db"; renderStatus();
+    try {
+      const u = await use("user");
+      if (u && u.can) { const ok = await u.can("data.write"); if (ok === false) S.canWrite = false; }
+    } catch (e) {}
+    loadTimer = setTimeout(() => { S.stale = true; render(); }, 10000);
+    db.collection("specs").onSnapshot(snap => {
+      S.specs.clear();
+      snap.docs.forEach(d => { if (d.exists) S.specs.set(d.id, normSpec(d.id, d.data())); });
+      renderSpecOptions();
+    }, () => {});
+    db.collection("asks").onSnapshot(snap => {
+      S.asks.clear();
+      snap.docs.forEach(d => { if (d.exists) S.asks.set(d.id, normAsk(d.id, d.data())); });
+      renderTop(); renderAsks();
+      if (!$("#boardSheet").hidden) renderBoardAsk();
+    }, () => {});
+    db.collection("screens").onSnapshot(snap => {
+      S.screens.clear();
+      snap.docs.forEach(d => { if (d.exists) S.screens.set(d.id, normScreen(d.id, d.data())); });
+      render(); renderScr();
+    }, () => {});
+    db.collection("boards").onSnapshot(onBoards, err => {
+      clearTimeout(loadTimer); S.loaded = true; S.stale = true;
+      toast("저장 공간과 연결이 끊겼습니다. 페이지를 다시 열면 이어집니다."); render();
+    });
+  } else {
+    S.mode = "local"; S.loaded = true;
+    try {
+      const raw = JSON.parse(lsGet(LS_BOARDS) || "{}");
+      Object.keys(raw).forEach(id => S.boards.set(id, normBoard(id, raw[id])));
+      const sp = JSON.parse(lsGet("screen-board:local-specs") || "{}");
+      Object.keys(sp).forEach(id => S.specs.set(id, normSpec(id, sp[id])));
+    } catch (e) {}
+    pickBoard(); fit(); render();
+  }
+}
+
+/* ---------- 명세 목록 ---------- */
+function normSpec(id, d) {
+  d = d || {};
+  return { id: String(d.id || id), name: String(d.name || ""), status: String(d.status || ""), version: String(d.version || ""),
+    specUrl: String(d.specUrl || ""), planUrl: String(d.planUrl || ""), updatedAt: +d.updatedAt || 0 };
+}
+function specLabel(sp) { return sp.id + (sp.name ? " · " + sp.name : ""); }
+function specOptions(selected, emptyLabel) {
+  const list = [...S.specs.values()];
+  let html = `<option value="">${esc(emptyLabel)}</option>`;
+  const known = new Set();
+  SPEC_GROUPS.forEach(([g, sts]) => {
+    const items = list.filter(s => sts.includes(s.status)).sort((a, b) => a.id.localeCompare(b.id));
+    items.forEach(s => known.add(s.id));
+    if (items.length) html += `<optgroup label="${esc(g)}">` + items.map(s => `<option value="${esc(s.id)}">${esc(specLabel(s))}</option>`).join("") + `</optgroup>`;
+  });
+  const rest = list.filter(s => !known.has(s.id));
+  if (rest.length) html += `<optgroup label="기타">` + rest.map(s => `<option value="${esc(s.id)}">${esc(specLabel(s))}</option>`).join("") + `</optgroup>`;
+  if (selected && !S.specs.has(selected)) html += `<option value="${esc(selected)}">${esc(selected)} (목록에 없음)</option>`;
+  return html;
+}
+function renderSpecOptions() {
+  const ns = $("#nSpec");
+  if (!$("#newSheet").hidden) { const v = ns.value; ns.innerHTML = specOptions("", "직접 입력 (명세 없이)"); ns.value = v; updateNewPreview(); }
+  if (!$("#boardSheet").hidden) fillBoardSheetSpec();
+}
+
+/* ---------- 그림 요청 (asks) ---------- */
+const ASK_ST = { open: "그림 요청", drawn: "다 그림 · 반영 대기", applied: "반영됨", skipped: "건너뜀" };
+function normAsk(id, d) {
+  d = d || {};
+  return { id, system: String(d.system || ""), title: String(d.title || ""), what: String(d.what || ""), why: String(d.why || ""),
+    consts: Array.isArray(d.consts) ? d.consts.map(String) : [], board: String(d.board || ""),
+    status: ASK_ST[d.status] ? d.status : "open", response: String(d.response || ""),
+    createdAt: +d.createdAt || 0, updatedAt: +d.updatedAt || 0 };
+}
+function askName(a) { return a.title || (a.system ? a.system + " 화면" : "이름 없는 요청"); }
+function openAskCount() { let n = 0; S.asks.forEach(a => { if (a.status === "open") n++; }); return n; }
+function askCard(a) {
+  const ro = !S.canWrite, hasBoard = a.board && S.boards.has(a.board);
+  let btns = "";
+  if (a.status === "open") {
+    btns = `<button class="btn primary" data-ask-open="${esc(a.id)}">${hasBoard ? "보드 열기" : "보드 만들어 그리기"}</button>` +
+      (hasBoard && !ro ? `<button class="btn" data-ask-st="drawn" data-ask="${esc(a.id)}">다 그렸음</button>` : "") +
+      (!ro ? `<button class="btn" data-ask-st="skipped" data-ask="${esc(a.id)}">건너뛰기</button>` : "");
+  } else if (a.status === "drawn") {
+    btns = (hasBoard ? `<button class="btn" data-ask-open="${esc(a.id)}">보드 열기</button>` : "") +
+      (!ro ? `<button class="btn" data-ask-st="open" data-ask="${esc(a.id)}">아직 그리는 중</button>` : "");
+  } else if (hasBoard) btns = `<button class="btn" data-ask-open="${esc(a.id)}">보드 열기</button>`;
+  if (ro && a.status === "open" && !hasBoard) btns = "";
+  return `<div class="ask" data-st="${a.status}">
+    <div class="ask-head"><b>${esc(askName(a))}</b>${a.system ? `<span class="sys">${esc(a.system)}</span>` : ""}<span class="pill${a.status === "open" ? " warn" : ""}">${ASK_ST[a.status]}</span></div>
+    ${a.what ? `<p>${esc(a.what)}</p>` : ""}
+    ${a.why ? `<p class="why">${esc(a.why)}</p>` : ""}
+    ${a.consts.length ? `<p class="consts">${a.consts.map(esc).join(" · ")}</p>` : ""}
+    ${a.response ? `<p class="resp">${esc(a.response)}</p>` : ""}
+    ${btns ? `<div class="row">${btns}</div>` : ""}
+  </div>`;
+}
+function renderAsks() {
+  if ($("#askSheet").hidden) return;
+  const list = [...S.asks.values()], order = ["open", "drawn", "applied", "skipped"];
+  const names = { open: "그려 주세요", drawn: "반영 대기", applied: "반영됨", skipped: "건너뜀" };
+  let html = "";
+  order.forEach(st => {
+    let items = list.filter(a => a.status === st).sort((a, b) => b.createdAt - a.createdAt);
+    if (st === "applied" || st === "skipped") items = items.slice(0, 5);
+    if (items.length) html += `<div class="ask-group">${names[st]} ${items.length}</div>` + items.map(askCard).join("");
+  });
+  $("#askList").innerHTML = html || `<p class="empty-asks">지금은 요청이 없습니다. Claude가 명세나 구현 중에 화면 배치를 정해야 하면 여기에 남깁니다.</p>`;
+}
+function openAskSheet() { $("#askSheet").hidden = false; renderAsks(); }
+async function setAskStatus(id, status) {
+  const a = S.asks.get(id); if (!a || !S.canWrite || S.mode !== "db") return;
+  if (status === "drawn" && a.board && S.dirty.has(a.board)) await flush(a.board);
+  try {
+    await writeRetry(() => db.doc("asks/" + id).update({ status, updatedAt: Date.now(), updatedBy: "page" }));
+    toast(status === "drawn" ? "다 그렸다고 표시했습니다. 다음 /next가 반영합니다." : status === "skipped" ? "이 요청은 건너뜁니다. 임시값을 그대로 씁니다." : "다시 그리는 중으로 돌렸습니다.");
+  } catch (e) { writeFailed(e); }
+}
+async function openAskBoard(id) {
+  const a = S.asks.get(id); if (!a) return;
+  if (a.board && S.boards.has(a.board)) { closeSheets(); selectBoard(a.board); return; }
+  if (!S.canWrite || S.mode !== "db") return;
+  const b = normBoard("b-" + Date.now().toString(36), { title: askName(a), system: a.system,
+    note: [a.what, a.why].filter(Boolean).join("\n"), ask: a.id, createdAt: Date.now(), updatedAt: Date.now(), updatedBy: "page" });
+  S.boards.set(b.id, b); closeSheets(); selectBoard(b.id); await flush(b.id);
+  try { await writeRetry(() => db.doc("asks/" + id).update({ board: b.id, updatedAt: Date.now(), updatedBy: "page" })); }
+  catch (e) { writeFailed(e); }
+  toast("요청 보드를 만들었습니다. 다 그리면 ≡ 보드 정보에서 '다 그렸음'을 누르세요.");
+}
+function boardAsk(b) {
+  if (!b) return null;
+  if (b.ask && S.asks.has(b.ask)) return S.asks.get(b.ask);
+  for (const a of S.asks.values()) if (a.board === b.id) return a;
+  return null;
+}
+function renderBoardAsk() {
+  const b = board(), a = boardAsk(b), box = $("#bAskBox");
+  box.hidden = !a; if (!a) return;
+  const ro = !S.canWrite;
+  const btn = a.status === "open" && !ro ? `<button class="btn primary" data-ask-st="drawn" data-ask="${esc(a.id)}">다 그렸음</button>`
+    : a.status === "drawn" && !ro ? `<button class="btn" data-ask-st="open" data-ask="${esc(a.id)}">아직 그리는 중</button>` : "";
+  box.innerHTML = `<span class="lbl">그림 요청 · ${ASK_ST[a.status]}</span>` +
+    (a.what ? `<p>${esc(a.what)}</p>` : "") +
+    (a.response ? `<p class="hint">${esc(a.response)}</p>` : "") +
+    (btn ? `<div class="row">${btn}</div>` : "");
+}
+document.addEventListener("click", e => {
+  const o = e.target.closest && e.target.closest("[data-ask-open]");
+  if (o) { openAskBoard(o.dataset.askOpen); return; }
+  const s = e.target.closest && e.target.closest("[data-ask-st]");
+  if (s) setAskStatus(s.dataset.ask, s.dataset.askSt);
+});
+
+/* ---------- 게임 화면 (screens): 목록 · 연결 · 흐름 검증 · 연출 메모 ----------
+   screens/<id> = 게임에 구현된 화면 하나. links[]는 이 화면에서 나가는 전환(kind code = 코드에 있는 것, proposal = 보드에서 제안).
+   보드는 참고 그림이다. 제안·연출 메모·반영 요청은 다음 /next가 읽어 화면 임시값 또는 명세 재작업으로 처리한다. */
+const HOW = { tap: "터치", drag: "끌기", auto: "자동", time: "시간", choice: "분기" };
+const REVIEW_ST = { none: "", requested: "반영 요청됨", applied: "반영됨", skipped: "보류됨" };
+const LS_BG = "screen-board:bg";
+function normLink(l, i) {
+  l = l || {};
+  return { id: String(l.id || "l" + i), to: String(l.to || ""), how: HOW[l.how] ? l.how : "tap", label: String(l.label || ""),
+    cond: String(l.cond || ""), shape: String(l.shape || ""), kind: l.kind === "proposal" ? "proposal" : "code", src: String(l.src || "") };
+}
+function normScreen(id, d) {
+  d = d || {};
+  const fx = d.fx || {}, rv = d.review || {};
+  return { id, group: String(d.group || "기타"), groupOrder: +d.groupOrder || 99, order: +d.order || 0, title: String(d.title || id),
+    system: String(d.system || ""), state: String(d.state || ""), start: d.start === true, entry: d.entry === true, board: String(d.board || ""),
+    related: Array.isArray(d.related) ? d.related.map(String) : [],
+    links: Array.isArray(d.links) ? d.links.map(normLink) : [],
+    fxCode: String(d.fxCode || ""),
+    fx: { enter: String(fx.enter || ""), exit: String(fx.exit || ""), timing: String(fx.timing || ""), note: String(fx.note || "") },
+    capture: /^[0-9a-f]{32}$/.test(String(d.capture || "")) ? String(d.capture) : "", captureNote: String(d.captureNote || ""),
+    review: { status: REVIEW_ST[rv.status] !== undefined ? rv.status : "none", at: +rv.at || 0, response: String(rv.response || "") },
+    note: String(d.note || ""), updatedAt: +d.updatedAt || 0 };
+}
+function sortedScreens() {
+  return [...S.screens.values()].sort((a, b) => (a.groupOrder - b.groupOrder) || (a.order - b.order) || a.id.localeCompare(b.id));
+}
+function groupedScreens() {
+  const m = new Map();
+  sortedScreens().forEach(s => { if (!m.has(s.group)) m.set(s.group, []); m.get(s.group).push(s); });
+  return [...m];
+}
+function screenOfBoard(b) {
+  if (!b) return null;
+  for (const s of S.screens.values()) if (s.board === b.id) return s;
+  for (const s of S.screens.values()) if (s.related.includes(b.id)) return s;
+  return null;
+}
+function curScreen() { return screenOfBoard(board()); }
+function boardOfScreen(s) {
+  if (!s) return null;
+  if (s.board && S.boards.has(s.board)) return s.board;
+  return s.related.find(id => S.boards.has(id)) || null;
+}
+function scrTitle(id) { const s = S.screens.get(id); return s ? s.title : id + " (없는 화면)"; }
+function screenOpts(sel, empty) {
+  return (empty != null ? `<option value="">${esc(empty)}</option>` : "") + groupedScreens().map(([g, items]) =>
+    `<optgroup label="${esc(g)}">` + items.map(s => `<option value="${esc(s.id)}"${s.id === sel ? " selected" : ""}>${esc(s.order + ". " + s.title)}</option>`).join("") + `</optgroup>`).join("");
+}
+function hasFx(s) { return !!(s.fx.enter || s.fx.exit || s.fx.timing || s.fx.note); }
+/* 흐름 검증: 시작 화면에서 연결을 따라 닿는지, 나가는 길이 있는지, 없는 화면을 가리키는지, 보드가 있는지 */
+function flowCheck() {
+  const list = sortedScreens(), ids = new Set(list.map(s => s.id)), out = new Map(), inc = new Map();
+  list.forEach(s => { out.set(s.id, []); inc.set(s.id, []); });
+  list.forEach(s => s.links.forEach(l => { if (ids.has(l.to) && l.to !== s.id) { out.get(s.id).push(l); inc.get(l.to).push(s.id); } }));
+  // 출발점: 새 게임 첫 화면(start)과 앱을 열 때 바로 들어오는 화면(entry: 저장 오류, 체크포인트 복귀)
+  const starts = list.filter(s => s.start || s.entry).map(s => s.id), reach = new Set(starts), q = [...starts];
+  while (q.length) { const id = q.shift(); out.get(id).forEach(l => { if (!reach.has(l.to)) { reach.add(l.to); q.push(l.to); } }); }
+  const res = new Map();
+  list.forEach(s => {
+    const w = [];
+    if (!s.start && !s.entry && !reach.has(s.id)) w.push(starts.length ? "들어갈 길 없음" : "시작 화면 없음");
+    if (!out.get(s.id).length) w.push("나가는 길 없음");
+    s.links.forEach(l => { if (!ids.has(l.to)) w.push("없는 화면: " + l.to); });
+    if (!boardOfScreen(s)) w.push("보드 없음");
+    res.set(s.id, w);
+  });
+  return { res, out, inc, starts };
+}
+async function updateScreen(id, patch, msg) {
+  if (!S.screens.has(id) || !S.canWrite || S.mode !== "db") return false;
+  try {
+    await writeRetry(() => db.doc("screens/" + id).update(Object.assign({}, patch, { updatedAt: Date.now(), updatedBy: "page" })));
+    if (msg) toast(msg);
+    return true;
+  } catch (e) { writeFailed(e); return false; }
+}
+function goScreen(id, push) {
+  const s = S.screens.get(id);
+  if (!s) { toast("없는 화면입니다: " + id); return false; }
+  const bid = boardOfScreen(s);
+  if (!bid) { toast("“" + s.title + "” 화면은 아직 보드가 없습니다. ⇄ 화면 목록에서 만들 수 있습니다."); return false; }
+  const cur = curScreen();
+  if (push && cur && cur.id !== id) { S.trail.push(cur.id); if (S.trail.length > 60) S.trail.shift(); }
+  S.playChoice = null; flushAll(); selectBoard(bid);
+  return true;
+}
+function goBack() { const id = S.trail.pop(); if (id) goScreen(id, false); }
+async function makeScreenBoard(id) {
+  const s = S.screens.get(id); if (!s || !S.canWrite || S.mode !== "db") return;
+  const sys = s.system.split(/[,\s]+/).filter(Boolean);
+  const b = normBoard("b-" + Date.now().toString(36), { title: s.title + (s.board ? " — 다른 그림" : ""), system: sys.find(x => S.specs.has(x)) || sys[0] || "",
+    note: s.note, createdAt: Date.now(), updatedAt: Date.now(), updatedBy: "page" });
+  S.boards.set(b.id, b); closeSheets(); selectBoard(b.id); await flush(b.id);
+  const ok = await updateScreen(id, s.board && S.boards.has(s.board) ? { related: s.related.concat(b.id) } : { board: b.id });
+  if (ok) toast("“" + s.title + "” 화면 보드를 만들었습니다.");
+}
+function bgPref() {
+  try { const p = JSON.parse(lsGet(LS_BG) || "{}"); return { on: p.on !== false, op: clamp(+p.op || 0.6, 0.1, 1) }; } catch (e) { return { on: true, op: 0.6 }; }
+}
+function renderBg() {
+  const img = $("#bgImg"), s = curScreen(), p = bgPref();
+  if (s && s.capture && p.on) {
+    const href = "/_blob/" + s.capture;
+    if (img.getAttribute("href") !== href) img.setAttribute("href", href);
+    img.setAttribute("opacity", String(p.op)); img.setAttribute("visibility", "visible");
+  } else { img.setAttribute("visibility", "hidden"); if (img.getAttribute("href")) img.removeAttribute("href"); }
+}
+
+/* 눌러 보기: 연결된 도형을 누르면 다음 화면 보드로, 누를 곳 없는 전환(자동·시간)은 아래 버튼으로 */
+function setPlay(on) {
+  S.play = on; S.sel = null; S.playChoice = null;
+  if (on) S.tool = "select"; else S.trail = [];
+  render();
+  if (on && !curScreen()) toast("이 보드는 게임 화면과 묶여 있지 않습니다. 화면 목록에서 화면 보드를 고르세요.");
+}
+function linkedShapes() {
+  const s = curScreen(), b = board(), by = new Map();
+  if (!s || !b) return by;
+  s.links.forEach(l => {
+    if (!l.shape) return;
+    const sh = b.shapes.find(x => x.id === l.shape); if (!sh) return;
+    if (!by.has(sh.id)) by.set(sh.id, { sh, ls: [] });
+    by.get(sh.id).ls.push(l);
+  });
+  return by;
+}
+function hotMarkup() {
+  if (!S.play) return "";
+  const sc = S.view.s; let out = "";
+  linkedShapes().forEach(({ sh, ls }) => {
+    const bx = bbox(sh), m = 6 / sc, prop = ls.every(l => l.kind === "proposal"), c = prop ? pal.memo : pal.sel;
+    const txt = "→ " + ls.map(l => scrTitle(l.to)).join(" / "), fs = 13 / sc, tw = [...txt].length * fs * 0.95 + 12 / sc;
+    out += `<rect x="${bx.x - m}" y="${bx.y - m}" width="${bx.w + 2 * m}" height="${bx.h + 2 * m}" rx="${8 / sc}" fill="${c}" fill-opacity="0.10" stroke="${c}" stroke-width="${3 / sc}"${prop ? ` stroke-dasharray="${8 / sc} ${6 / sc}"` : ""} pointer-events="none"/>` +
+      `<rect x="${bx.x - m}" y="${bx.y - m - fs * 1.7}" width="${tw}" height="${fs * 1.5}" rx="${4 / sc}" fill="${c}" pointer-events="none"/>` +
+      `<text x="${bx.x - m + 6 / sc}" y="${bx.y - m - fs * 0.95}" font-size="${fs}" font-family="${SVG_FONT}" font-weight="700" fill="${pal.panel}" dominant-baseline="central" pointer-events="none">${esc(txt)}</text>`;
+  });
+  return out;
+}
+function playTapAt(w) {
+  let hit = null;
+  linkedShapes().forEach(v => { const bx = bbox(v.sh); if (w.x >= bx.x - 6 && w.x <= bx.x + bx.w + 6 && w.y >= bx.y - 6 && w.y <= bx.y + bx.h + 6) hit = v; });
+  if (!hit) { S.playChoice = null; renderPlay(); return; }
+  if (hit.ls.length === 1) { goScreen(hit.ls[0].to, true); return; }
+  S.playChoice = hit.sh.id; renderPlay(); toast("갈 곳이 여럿입니다. 아래에서 고르세요.");
+}
+function renderPlay() {
+  const bar = $("#playbar"), btn = $("#playBtn");
+  btn.hidden = S.mode !== "db" || !S.screens.size; btn.setAttribute("aria-pressed", String(!!S.play));
+  if (!S.play) { bar.hidden = true; bar.innerHTML = ""; return; }
+  const b = board(), s = curScreen(); let html = "";
+  if (S.trail.length) html += `<button class="btn" data-pb="back">◀ ${esc(scrTitle(S.trail[S.trail.length - 1]))}</button>`;
+  if (!s) html += `<span class="pill warn">화면과 묶이지 않은 보드</span>`;
+  else {
+    const here = new Set(b ? b.shapes.map(x => x.id) : []);
+    const items = s.links.filter(l => !l.shape || !here.has(l.shape) || l.shape === S.playChoice);
+    html += items.map(l => `<button class="btn${l.kind === "proposal" ? "" : " primary"}" data-pb-link="${esc(l.id)}">▶ ${esc(scrTitle(l.to))} <small>${esc(HOW[l.how] + (l.label ? " · " + l.label : "") + (l.kind === "proposal" ? " · 제안" : ""))}</small></button>`).join("");
+    if (!s.links.length) html += `<span class="pill bad">나가는 길 없음</span>`;
+  }
+  const st = sortedScreens().find(x => x.start);
+  if (st && (!s || st.id !== s.id)) html += `<button class="btn" data-pb="restart">↺ 처음 화면</button>`;
+  bar.innerHTML = html; bar.hidden = !html;
+}
+$("#playbar").addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.pb === "back") { goBack(); return; }
+  if (t.dataset.pb === "restart") { const st = sortedScreens().find(x => x.start); S.trail = []; if (st) goScreen(st.id, false); return; }
+  const s = curScreen(), l = s && s.links.find(x => x.id === t.dataset.pbLink);
+  if (l) goScreen(l.to, true);
+});
+
+/* 화면 시트: 이 화면 · 목록 · 흐름도 */
+function openScrSheet(tab) {
+  S.scrTab = tab || (curScreen() ? "here" : "list");
+  $("#scrSheet").hidden = false; S.scrPending = false; renderScr();
+}
+function renderScr() {
+  const sheet = $("#scrSheet"), body = $("#scBody");
+  if (sheet.hidden) return;
+  const ae = document.activeElement;
+  if (ae && body.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) { S.scrPending = true; return; }
+  document.querySelectorAll("#scTabs [data-tab]").forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === S.scrTab)));
+  const keep = body.querySelector(".flow-wrap"), sx = keep ? keep.scrollLeft : 0, sy = keep ? keep.scrollTop : 0;
+  body.innerHTML = S.scrTab === "here" ? renderHere() : S.scrTab === "flow" ? renderFlow() : renderList();
+  const fw = body.querySelector(".flow-wrap"); if (fw) { fw.scrollLeft = sx; fw.scrollTop = sy; }
+}
+function warnPills(w) { return w.map(x => `<span class="pill ${x === "보드 없음" ? "warn" : "bad"}">${esc(x)}</span>`).join(""); }
+function sumPills(chk) {
+  const list = sortedScreens(); let noB = 0, dead = 0, unr = 0, bad = 0, prop = 0, req = 0, fx = 0;
+  list.forEach(s => {
+    const w = chk.res.get(s.id) || [];
+    if (w.includes("보드 없음")) noB++; if (w.includes("나가는 길 없음")) dead++;
+    if (w.some(x => x === "들어갈 길 없음" || x === "시작 화면 없음")) unr++; if (w.some(x => x.startsWith("없는 화면"))) bad++;
+    prop += s.links.filter(l => l.kind === "proposal").length; if (hasFx(s)) fx++; if (s.review.status === "requested") req++;
+  });
+  const p = (n, t, cls) => `<span class="pill${n && cls ? " " + cls : ""}">${t} ${n}</span>`;
+  return `<div class="scr-sum"><span class="pill">화면 ${list.length}</span>${p(unr, "들어갈 길 없음", "bad")}${p(dead, "나가는 길 없음", "bad")}${bad ? p(bad, "없는 화면 연결", "bad") : ""}${p(noB, "보드 없음", "warn")}${p(prop, "연결 제안", "warn")}${p(fx, "연출 메모", "warn")}${p(req, "반영 요청", "warn")}</div>`;
+}
+function renderList() {
+  if (S.mode !== "db") return `<p class="hint">게임 화면 목록은 claude.ai에서 열었을 때만 보입니다.</p>`;
+  if (!S.screens.size) return `<p class="hint">화면 목록이 아직 없습니다. Claude에게 "화면 목록 갱신해 줘"라고 하면 코드에서 읽어 채웁니다.</p>`;
+  const chk = flowCheck(), cur = curScreen(), ro = !S.canWrite;
+  let html = sumPills(chk) + `<p class="hint">화면을 누르면 그 보드로 갑니다. ▶ 눌러 보기를 켜면 보드 위 버튼을 눌러 다음 화면으로 넘어갑니다.</p>`;
+  groupedScreens().forEach(([g, items]) => {
+    html += `<div class="ask-group">${esc(g)} ${items.length}</div>` + items.map(s => {
+      const w = chk.res.get(s.id) || [], hasB = !!boardOfScreen(s);
+      const links = s.links.map(l => `<span${l.kind === "proposal" ? ' class="p"' : ""}>→ ${esc(scrTitle(l.to))} (${esc(HOW[l.how])}${l.label ? " · " + esc(l.label) : ""})</span>`).join("<br>");
+      const extra = [s.start ? `<span class="pill">시작</span>` : "", s.entry ? `<span class="pill">앱 시작 진입</span>` : "", hasFx(s) ? `<span class="pill warn">연출 메모</span>` : "",
+        s.review.status !== "none" ? `<span class="pill${s.review.status === "requested" ? " warn" : ""}">${esc(REVIEW_ST[s.review.status])}</span>` : "", s.capture ? `<span class="pill">캡처</span>` : ""].join("");
+      return `<div class="scr${cur && cur.id === s.id ? " cur" : ""}" data-go-screen="${esc(s.id)}" role="button" tabindex="0">
+        <div class="scr-head"><b>${esc(s.order + ". " + s.title)}</b><span class="sys">${esc(s.system)}</span>${extra}${warnPills(w)}</div>
+        ${s.state ? `<div class="scr-links">${esc(s.state)}</div>` : ""}
+        <div class="scr-links">${links || "나가는 연결 없음"}</div>
+        ${!hasB && !ro ? `<div class="row"><button class="btn primary" data-mk-board="${esc(s.id)}">보드 만들기</button></div>` : ""}
+      </div>`;
+    }).join("");
+  });
+  return html;
+}
+function shapeName(id) { const sh = shape(id); return sh ? (sh.label.split("\n")[0] || TYPE_NAME[sh.type]) : id; }
+function renderHere() {
+  const b = board(), s = curScreen(), ro = !S.canWrite || S.mode !== "db";
+  if (S.mode !== "db") return `<p class="hint">게임 화면 기능은 claude.ai에서 열었을 때만 씁니다.</p>`;
+  if (!b) return `<p class="hint">보드를 먼저 고르세요.</p>`;
+  if (!s) return `<p class="hint">이 보드(“${esc(b.title)}”)는 게임 화면과 묶여 있지 않습니다. 묶으면 눌러 보기와 흐름 검증에 들어갑니다.</p>` +
+    (ro || !S.screens.size ? "" : `<div class="field"><label class="lbl" for="scBind">이 보드를 화면의 관련 보드로 묶기</label><select id="scBind" class="inp">${screenOpts("", "화면 고르기")}</select></div>`);
+  const chk = flowCheck(), w = chk.res.get(s.id) || [], inc = [...new Set(chk.inc.get(s.id) || [])];
+  const here = new Set(b.shapes.map(x => x.id));
+  const isMain = s.board === b.id;
+  let html = `<div class="sec"><div class="scr-head"><b>${esc(s.order + ". " + s.title)}</b><span class="pill">${esc(s.group)}</span><span class="sys">${esc(s.system)}</span>${s.start ? `<span class="pill">시작</span>` : ""}${warnPills(w)}</div>` +
+    `<p class="hint">${esc(s.state)}${s.note ? "<br>" + esc(s.note) : ""}${isMain ? "" : "<br>이 보드는 이 화면의 관련 보드입니다(기본 보드가 아님)."}</p>` +
+    `<div class="row"><button class="btn primary" data-scr-act="play">▶ 여기서 눌러 보기</button>` +
+    (s.related.length || (s.board && !isMain) ? [s.board, ...s.related].filter(id => id && id !== b.id && S.boards.has(id)).map(id => `<button class="btn" data-open-board="${esc(id)}">${esc(S.boards.get(id).title)}</button>`).join("") : "") +
+    (!ro ? `<button class="btn" data-mk-board="${esc(s.id)}">다른 그림 보드 추가</button>` : "") + `</div></div>`;
+
+  html += `<div class="sec"><h3>나가는 연결</h3>` + (s.links.map((l, i) => {
+    const where = l.shape ? (here.has(l.shape) ? "누를 곳: " + shapeName(l.shape) : "누를 곳 도형이 이 보드에 없음") : "누를 곳 없음 — 눌러 보기에서 아래 버튼";
+    const meta = [l.cond && "조건: " + l.cond, where, l.kind === "proposal" ? "제안 — 반영하려면 명세 재작업" : (l.src ? "코드 " + l.src : "코드")].filter(Boolean).join(" · ");
+    return `<div class="link-row${l.kind === "proposal" ? " prop" : ""}"><div>→ <b>${esc(scrTitle(l.to))}</b> · ${esc(HOW[l.how])}${l.label ? " · " + esc(l.label) : ""}<small>${esc(meta)}</small></div>` +
+      (l.kind === "proposal" && !ro ? `<button class="btn danger" data-del-link="${i}">빼기</button>` : `<button class="btn" data-go-screen="${esc(l.to)}">열기</button>`) + `</div>`;
+  }).join("") || `<p class="hint">나가는 연결이 없습니다.</p>`) +
+    (inc.length ? `<span class="lbl">들어오는 곳</span><div class="row">${inc.map(id => `<button class="btn" data-go-screen="${esc(id)}">← ${esc(scrTitle(id))}</button>`).join("")}</div>` : "") + `</div>`;
+
+  if (!ro) {
+    html += `<div class="req"><span class="lbl">연결 제안 추가 — 화면 흐름은 게임 규칙이라 제안으로 남고, 반영 요청 때 명세로 넘어갑니다</span>
+      <div class="form-grid"><select id="nlTo" class="inp" aria-label="갈 화면">${screenOpts("", "갈 화면")}</select>
+      <select id="nlHow" class="inp" aria-label="방법">${Object.keys(HOW).map(k => `<option value="${k}">${HOW[k]}</option>`).join("")}</select></div>
+      <select id="nlShape" class="inp" aria-label="누를 곳"><option value="">누를 곳 없음 (자동·시간 전환)</option>${b.shapes.filter(x => x.type !== "arrow").map(x => `<option value="${esc(x.id)}">${esc(shapeName(x.id))}</option>`).join("")}</select>
+      <input type="text" id="nlLabel" placeholder="설명 — 예: '상점' 버튼 터치">
+      <input type="text" id="nlCond" placeholder="조건 (선택) — 예: 첫 클리어 뒤">
+      <div class="row"><button class="btn primary" data-scr-act="add-link">제안 추가</button></div></div>`;
+  }
+
+  const fxF = (k, label, ph) => `<div class="field"><label class="lbl" for="fx_${k}">${label}</label><textarea id="fx_${k}" data-fx="${k}" rows="2" placeholder="${esc(ph)}"${ro ? " readonly" : ""}>${esc(s.fx[k])}</textarea></div>`;
+  html += `<div class="sec"><h3>연출</h3>` +
+    (s.fxCode ? `<span class="lbl">지금 구현된 연출 (코드)</span><pre class="code-note">${esc(s.fxCode)}</pre>` : "") +
+    `<p class="hint">아래 칸은 바꾸고 싶은 연출 메모입니다. 바로 게임에 들어가지 않고, 반영 요청을 누르면 다음 /next가 명세 재작업으로 처리합니다.</p>` +
+    fxF("enter", "들어올 때", "예: 위에서 아래로 0.3초 미끄러져 들어옴") + fxF("exit", "나갈 때", "예: 흰색으로 번쩍 뒤 전환") +
+    fxF("timing", "시간·순서", "예: 캐릭터 등장 → 0.5초 뒤 버튼 나타남") + fxF("note", "그 밖의 메모", "예: 버튼이 살짝 숨쉬듯 커졌다 작아짐") + `</div>`;
+
+  const p = bgPref();
+  html += `<div class="sec"><h3>실제 화면 캡처</h3>` + (s.capture
+    ? `<label class="chk"><input type="checkbox" id="bgOn"${p.on ? " checked" : ""}> 캡처를 보드 배경으로 깔기</label>
+       <div class="size-row"><input type="range" id="bgOp" min="10" max="100" step="5" value="${Math.round(p.op * 100)}" aria-label="배경 진하기"><output id="bgOpOut">${Math.round(p.op * 100)}%</output></div>
+       ${s.captureNote ? `<p class="hint">${esc(s.captureNote)}</p>` : ""}`
+    : `<p class="hint">아직 캡처가 없습니다. Claude에게 "화면 캡처 갱신해 줘"라고 하면 게임을 실행해 찍어 올립니다.</p>`) + `</div>`;
+
+  const rv = s.review;
+  html += `<div class="ask-box"><span class="lbl">반영 요청${rv.status !== "none" ? " · " + esc(REVIEW_ST[rv.status]) : ""}</span>
+    <p>보드에서 옮긴 위치·크기는 화면 임시값으로, 연결 제안·연출 메모는 명세 재작업으로 다음 /next가 처리합니다.</p>
+    ${rv.response ? `<p class="hint">${esc(rv.response)}</p>` : ""}
+    ${!ro ? `<div class="row">${rv.status === "requested" ? `<button class="btn" data-scr-act="review-cancel">요청 취소</button>` : `<button class="btn primary" data-scr-act="review">반영 요청 보내기</button>`}</div>` : ""}</div>`;
+  return html;
+}
+function renderFlow() {
+  if (S.mode !== "db" || !S.screens.size) return renderList();
+  const chk = flowCheck(), groups = groupedScreens(), cur = curScreen();
+  const NW = 156, NH = 56, GX = 26, RH = 128, X0 = 16, Y0 = 34;
+  const pos = new Map(); let maxN = 1;
+  groups.forEach(([g, items], r) => { maxN = Math.max(maxN, items.length); items.forEach((s, i) => pos.set(s.id, { x: X0 + i * (NW + GX), y: Y0 + r * RH, r, i })); });
+  const Wd = X0 * 2 + maxN * (NW + GX) - GX, Hd = Y0 + groups.length * RH - (RH - NH) + 24;
+  const cut = t => { const a = [...t]; return a.length > 10 ? a.slice(0, 9).join("") + "…" : t; };
+  let edges = "", nodes = "", labels = "";
+  groups.forEach(([g], r) => { labels += `<text x="${X0}" y="${Y0 + r * RH - 10}" font-size="12.5" font-family="${SVG_FONT}" font-weight="700" fill="${pal.muted}">${esc(g)}</text>`; });
+  sortedScreens().forEach(s => {
+    const A = pos.get(s.id);
+    chk.out.get(s.id).forEach(l => {
+      const B = pos.get(l.to); if (!B) return;
+      const prop = l.kind === "proposal", c = prop ? pal.memo : pal.ui;
+      let d;
+      if (B.r > A.r) { const sx = A.x + NW / 2, sy = A.y + NH, tx = B.x + NW / 2, ty = B.y; d = `M${sx} ${sy} C${sx} ${sy + 46} ${tx} ${ty - 46} ${tx} ${ty - 4}`; }
+      else if (B.r < A.r) { const sx = A.x + NW / 2 + 22, sy = A.y, tx = B.x + NW / 2 + 22, ty = B.y + NH; d = `M${sx} ${sy} C${sx} ${sy - 60} ${tx} ${ty + 60} ${tx} ${ty + 4}`; }
+      else if (B.i === A.i + 1) d = `M${A.x + NW} ${A.y + NH / 2} L${B.x - 4} ${B.y + NH / 2}`;
+      else if (B.i > A.i) { const sx = A.x + NW / 2, tx = B.x + NW / 2, y = A.y; d = `M${sx} ${y} C${sx} ${y - 40} ${tx} ${y - 40} ${tx} ${y - 4}`; }
+      else { const sx = A.x + NW / 2, tx = B.x + NW / 2, y = A.y + NH; d = `M${sx} ${y} C${sx} ${y + 40} ${tx} ${y + 40} ${tx} ${y + 4}`; }
+      edges += `<path d="${d}" fill="none" stroke="${c}" stroke-width="${prop ? 2 : 1.6}"${prop ? ' stroke-dasharray="6 5"' : ""} marker-end="url(#fa-${prop ? "p" : "c"})"><title>${esc(s.title + " → " + scrTitle(l.to) + " · " + HOW[l.how] + (l.label ? " · " + l.label : ""))}</title></path>`;
+    });
+  });
+  sortedScreens().forEach(s => {
+    const A = pos.get(s.id), w = chk.res.get(s.id) || [], bad = w.some(x => x !== "보드 없음"), isCur = cur && cur.id === s.id;
+    const stroke = isCur ? pal.sel : bad ? pal.enemy : s.start ? pal.prop : pal["frame-line"];
+    const sub = w.length ? w[0] : (s.links.some(l => l.kind === "proposal") ? "제안 있음" : s.review.status === "requested" ? "반영 요청됨" : s.system);
+    nodes += `<g data-go-screen="${esc(s.id)}"><title>${esc(s.title + (w.length ? " — " + w.join(", ") : ""))}</title>` +
+      `<rect x="${A.x}" y="${A.y}" width="${NW}" height="${NH}" rx="10" fill="${isCur ? pal.panel : pal.frame}" stroke="${stroke}" stroke-width="${isCur || bad ? 2.6 : 1.4}"${boardOfScreen(s) ? "" : ' stroke-dasharray="5 4"'}/>` +
+      `<text x="${A.x + 10}" y="${A.y + 21}" font-size="14" font-family="${SVG_FONT}" font-weight="700" fill="${pal.ink}">${esc(cut(s.order + ". " + s.title))}</text>` +
+      `<text x="${A.x + 10}" y="${A.y + 41}" font-size="11.5" font-family="${SVG_FONT}" fill="${bad ? pal.enemy : pal.muted}">${esc(cut(sub))}</text></g>`;
+  });
+  const defs = `<defs><marker id="fa-c" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${pal.ui}"/></marker><marker id="fa-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${pal.memo}"/></marker></defs>`;
+  return sumPills(chk) +
+    `<p class="hint">실선 = 코드에 있는 전환, 점선 = 보드에서 제안한 전환. 빨간 테두리는 막힌 화면(들어갈 길·나가는 길 없음), 초록은 새 게임 시작 화면, 점선 상자는 보드가 없는 화면입니다. 앱을 열 때 바로 들어오는 화면(저장 오류·체크포인트 복귀)은 목록에 '앱 시작 진입'으로 표시합니다. 상자를 누르면 그 화면으로 갑니다.</p>` +
+    `<div class="flow-wrap"><svg width="${Wd}" height="${Hd}" viewBox="0 0 ${Wd} ${Hd}" role="img" aria-label="화면 흐름도">${defs}${labels}${edges}${nodes}</svg></div>`;
+}
+$("#scTabs").addEventListener("click", e => { const t = e.target.closest("[data-tab]"); if (t) { S.scrTab = t.dataset.tab; S.scrPending = false; renderScr(); } });
+$("#scClose").onclick = () => closeSheets();
+$("#scBody").addEventListener("focusout", () => setTimeout(() => {
+  const ae = document.activeElement, body = $("#scBody");
+  if (S.scrPending && !(ae && body.contains(ae) && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) { S.scrPending = false; renderScr(); }
+}, 0));
+$("#scBody").addEventListener("click", async e => {
+  const t = e.target.closest("[data-mk-board],[data-go-screen],[data-del-link],[data-scr-act],[data-open-board]"); if (!t) return;
+  if (t.dataset.mkBoard) { e.stopPropagation(); makeScreenBoard(t.dataset.mkBoard); return; }
+  if (t.dataset.openBoard) { closeSheets(); selectBoard(t.dataset.openBoard); return; }
+  if (t.dataset.goScreen) { if (goScreen(t.dataset.goScreen, S.play)) closeSheets(); return; }
+  const s = curScreen(); if (!s) return;
+  if (t.dataset.delLink != null) {
+    const i = +t.dataset.delLink, l = s.links[i]; if (!l || l.kind !== "proposal") return;
+    updateScreen(s.id, { links: s.links.filter((_, k) => k !== i) }, "연결 제안을 뺐습니다."); return;
+  }
+  const act = t.dataset.scrAct;
+  if (act === "play") { closeSheets(); setPlay(true); return; }
+  if (act === "add-link") {
+    const to = $("#nlTo").value; if (!to) { toast("갈 화면을 고르세요."); return; }
+    const l = { id: uid("p"), to, how: $("#nlHow").value, label: $("#nlLabel").value.trim(), cond: $("#nlCond").value.trim(), shape: $("#nlShape").value, kind: "proposal", src: "" };
+    updateScreen(s.id, { links: s.links.concat(l) }, "연결 제안을 더했습니다. 반영하려면 '반영 요청 보내기'를 누르세요."); return;
+  }
+  if (act === "review") { updateScreen(s.id, { review: { status: "requested", at: Date.now(), response: "" } }, "반영 요청을 남겼습니다. 다음 /next가 처리합니다."); return; }
+  if (act === "review-cancel") { updateScreen(s.id, { review: { status: "none", at: Date.now(), response: "" } }, "반영 요청을 거뒀습니다."); return; }
+});
+$("#scBody").addEventListener("keydown", e => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".scr[data-go-screen]")) { e.preventDefault(); e.target.click(); }
+});
+$("#scBody").addEventListener("change", e => {
+  const t = e.target, s = curScreen();
+  if (t.id === "scBind") {
+    const sc = S.screens.get(t.value), b = board(); if (!sc || !b) return;
+    updateScreen(sc.id, sc.board ? { related: sc.related.concat(b.id) } : { board: b.id }, "“" + sc.title + "” 화면에 묶었습니다."); return;
+  }
+  if (t.id === "bgOn" || t.id === "bgOp") {
+    const p = bgPref(); if (t.id === "bgOn") p.on = t.checked; else p.op = (+t.value) / 100;
+    lsSet(LS_BG, JSON.stringify(p)); renderBg(); return;
+  }
+  if (t.dataset.fx && s && S.canWrite) {
+    const fx = Object.assign({}, s.fx, { [t.dataset.fx]: t.value });
+    if (fx[t.dataset.fx] !== s.fx[t.dataset.fx]) updateScreen(s.id, { fx }, "연출 메모를 저장했습니다.");
+  }
+});
+$("#scBody").addEventListener("input", e => {
+  if (e.target.id === "bgOp") { const p = bgPref(); p.op = (+e.target.value) / 100; lsSet(LS_BG, JSON.stringify(p)); $("#bgOpOut").textContent = e.target.value + "%"; renderBg(); }
+});
+
+/* ---------- 보드 관리 ---------- */
+function openNewSheet() {
+  if (!S.canWrite || S.mode === "loading") return;
+  const ns = $("#nSpec");
+  ns.innerHTML = specOptions("", "직접 입력 (명세 없이)");
+  const recent = [...S.specs.values()].filter(s => s.status !== "검증 완료" && s.status !== "보류").sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  ns.value = recent ? recent.id : "";
+  $("#nSuffix").value = ""; $("#nFree").value = "";
+  updateNewPreview();
+  $("#newSheet").hidden = false;
+  ns.focus();
+}
+function newTitle() {
+  const sp = S.specs.get($("#nSpec").value), suf = $("#nSuffix").value.trim();
+  if (sp) return specLabel(sp).replace(" · ", " ") + (suf ? " — " + suf : "");
+  return $("#nFree").value.trim() || "새 보드 " + (S.boards.size + 1);
+}
+function updateNewPreview() {
+  const id = $("#nSpec").value, sp = S.specs.get(id);
+  $("#nFreeWrap").hidden = !!sp; $("#nSuffixWrap").hidden = !sp;
+  $("#nPreview").textContent = newTitle();
+  $("#nSpecHint").textContent = sp ? `명세 상태: ${sp.status}${sp.version ? " · v" + sp.version : ""}` :
+    (S.specs.size ? "명세와 묶지 않은 보드는 Notion 반영 위치를 문장에 넣지 못합니다." : "명세 목록이 아직 없습니다. Claude에게 \"보드 명세 목록 갱신해 줘\"라고 하면 채웁니다.");
+}
+function createBoard() {
+  const id = $("#nSpec").value, sp = S.specs.get(id);
+  const b = normBoard("b-" + Date.now().toString(36), { title: newTitle(), system: sp ? sp.id : "", createdAt: Date.now(), updatedAt: Date.now(), updatedBy: "page" });
+  S.boards.set(b.id, b); closeSheets(); selectBoard(b.id); flush(b.id);
+  toast("보드를 만들었습니다. 메모는 ≡ 보드 정보에서 적으세요.");
+}
+function selectBoard(id) {
+  if (!S.boards.has(id)) return;
+  S.cur = id; S.sel = null; lsSet(LS_LAST, id); fit(); render();
+}
+let delArmed = null;
+async function deleteBoard() {
+  const b = board(); if (!b || !S.canWrite) return;
+  const btn = $("#bDelete");
+  if (!delArmed) {
+    btn.classList.add("armed"); btn.textContent = "한 번 더 누르면 삭제";
+    delArmed = setTimeout(() => { delArmed = null; btn.classList.remove("armed"); btn.textContent = "보드 삭제"; }, 3500);
+    return;
+  }
+  clearTimeout(delArmed); delArmed = null; btn.classList.remove("armed"); btn.textContent = "보드 삭제";
+  const id = b.id;
+  clearTimeout(S.timers.get(id)); S.dirty.delete(id);
+  S.boards.delete(id); S.hist.delete(id);
+  if (S.mode === "db") { try { await writeRetry(() => db.doc("boards/" + id).delete()); } catch (e) { writeFailed(e); } }
+  else saveLocal();
+  closeSheets(); S.cur = null; pickBoard(); S.sel = null; fit(); render();
+  toast("“" + b.title + "” 보드를 지웠습니다.");
+}
+
+/* ---------- 색 ---------- */
+function readPalette() {
+  const cs = getComputedStyle(document.documentElement);
+  ["ally", "enemy", "ui", "prop", "memo", "ink", "frame", "frame-line", "muted", "sel", "grid", "grid-strong", "panel"]
+    .forEach(k => { pal[k] = cs.getPropertyValue("--" + k).trim() || "#888"; });
+  $("#defs").innerHTML = defsMarkup(pal) +
+    `<pattern id="gridPat" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40 0H0V40" fill="none" stroke="${pal.grid}" stroke-width="1.5"/></pattern>`;
+  $("#frame").setAttribute("fill", pal.frame);
+  $("#frame").setAttribute("stroke", pal["frame-line"]);
+  $("#midLine").setAttribute("stroke", pal["grid-strong"]);
+  $("#midLine").setAttribute("stroke-width", "2");
+}
+function defsMarkup(p) {
+  return TAG_KEYS.map(t => `<marker id="ah-${t}" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${p[t]}"/></marker>`).join("");
+}
+
+/* ---------- 도형 그리기 (화면·PNG 공용) ---------- */
+function textLines(label) { return String(label || "").split("\n"); }
+function textBox(sh) {
+  const lines = textLines(sh.label || " ");
+  const longest = Math.max(1, ...lines.map(l => [...l].reduce((w, ch) => w + (ch.charCodeAt(0) > 0x2e80 ? 1 : 0.58), 0)));
+  return { x: sh.x, y: sh.y, w: Math.round(longest * sh.size * 1.0 + 8), h: Math.round(lines.length * sh.size * 1.3 + 4) };
+}
+function labelMarkup(cx, cy, label, size, fill, weight) {
+  const lines = textLines(label); if (!label) return "";
+  const lh = size * 1.25, y0 = cy - (lines.length - 1) * lh / 2;
+  return `<text x="${cx}" y="${y0}" font-size="${size}" font-family="${SVG_FONT}" font-weight="${weight || 500}" fill="${fill}" text-anchor="middle" dominant-baseline="central" pointer-events="none">` +
+    lines.map((l, i) => `<tspan x="${cx}" y="${y0 + i * lh}">${esc(l) || " "}</tspan>`).join("") + `</text>`;
+}
+function shapeMarkup(sh, p, forExport) {
+  const c = p[sh.tag] || p.ui, id = forExport ? "" : ` data-id="${esc(sh.id)}"`;
+  if (sh.type === "rect" || sh.type === "circle") {
+    const body = sh.type === "rect"
+      ? `<rect x="${sh.x}" y="${sh.y}" width="${sh.w}" height="${sh.h}" rx="8" fill="${c}" fill-opacity="0.16" stroke="${c}" stroke-width="3"/>`
+      : `<ellipse cx="${sh.x + sh.w / 2}" cy="${sh.y + sh.h / 2}" rx="${sh.w / 2}" ry="${sh.h / 2}" fill="${c}" fill-opacity="0.18" stroke="${c}" stroke-width="3"/>`;
+    return `<g${id}>${body}${labelMarkup(sh.x + sh.w / 2, sh.y + sh.h / 2, sh.label, sh.size, p.ink)}</g>`;
+  }
+  if (sh.type === "text") {
+    const bx = textBox(sh), lines = textLines(sh.label), lh = sh.size * 1.3;
+    const hit = forExport ? "" : `<rect x="${bx.x - 4}" y="${bx.y - 2}" width="${bx.w + 8}" height="${bx.h + 4}" fill="transparent"/>`;
+    return `<g${id}>${hit}<text x="${sh.x}" y="${sh.y}" font-size="${sh.size}" font-family="${SVG_FONT}" font-weight="700" fill="${sh.tag === "ui" ? p.ink : c}" dominant-baseline="hanging">` +
+      lines.map((l, i) => `<tspan x="${sh.x}" y="${sh.y + i * lh}">${esc(l) || " "}</tspan>`).join("") + `</text></g>`;
+  }
+  if (sh.type === "arrow") {
+    const hit = forExport ? "" : `<line x1="${sh.x1}" y1="${sh.y1}" x2="${sh.x2}" y2="${sh.y2}" stroke="transparent" stroke-width="30" stroke-linecap="round"/>`;
+    const mx = (sh.x1 + sh.x2) / 2, my = (sh.y1 + sh.y2) / 2;
+    let lab = "";
+    if (sh.label) {
+      const lines = textLines(sh.label), lw = Math.max(...lines.map(l => [...l].length)) * sh.size * 0.95 + 16, lhh = lines.length * sh.size * 1.25 + 8;
+      lab = `<rect x="${mx - lw / 2}" y="${my - lhh / 2}" width="${lw}" height="${lhh}" rx="6" fill="${p.frame}" fill-opacity="0.9" pointer-events="none"/>` + labelMarkup(mx, my, sh.label, sh.size, c, 700);
+    }
+    return `<g${id}>${hit}<line x1="${sh.x1}" y1="${sh.y1}" x2="${sh.x2}" y2="${sh.y2}" stroke="${c}" stroke-width="5" stroke-linecap="round" marker-end="url(#ah-${sh.tag})"/>${lab}</g>`;
+  }
+  return "";
+}
+function bbox(sh) {
+  if (sh.type === "arrow") return { x: Math.min(sh.x1, sh.x2), y: Math.min(sh.y1, sh.y2), w: Math.abs(sh.x2 - sh.x1), h: Math.abs(sh.y2 - sh.y1) };
+  if (sh.type === "text") return textBox(sh);
+  return { x: sh.x, y: sh.y, w: sh.w, h: sh.h };
+}
+
+/* ---------- 화면 갱신 ---------- */
+function fit() {
+  const r = $("#wrap").getBoundingClientRect(); if (!r.width || !r.height) return;
+  const pad = r.width < 500 ? 14 : 28, top = 44;
+  const s = Math.min((r.width - pad * 2) / W, (r.height - top - pad) / H);
+  S.view = { s, tx: (r.width - W * s) / 2, ty: top + (r.height - top - pad - H * s) / 2, fit: true };
+  applyView();
+}
+function applyView() {
+  world.setAttribute("transform", `translate(${S.view.tx} ${S.view.ty}) scale(${S.view.s})`);
+  $("#zoomLabel").textContent = Math.round(S.view.s * 100) + "%";
+  renderOverlay();
+}
+function renderCanvas() {
+  const b = board();
+  shapesG.innerHTML = b ? b.shapes.map(sh => shapeMarkup(sh, pal, false)).join("") : "";
+  renderOverlay();
+}
+function renderOverlay() {
+  const hot = hotMarkup();
+  const sh = S.sel && !S.play ? shape(S.sel) : null;
+  if (!sh) { overlayG.innerHTML = hot; return; }
+  const s = S.view.s, hr = 8 / s, hit = 22 / s, sw = 2 / s, c = pal.sel;
+  const hd = (name, x, y) => `<g data-h="${name}"><circle cx="${x}" cy="${y}" r="${hit}" fill="transparent"/><circle cx="${x}" cy="${y}" r="${hr}" fill="${pal.panel}" stroke="${c}" stroke-width="${sw * 1.4}"/></g>`;
+  let out = "";
+  if (sh.type === "arrow") {
+    out = `<line x1="${sh.x1}" y1="${sh.y1}" x2="${sh.x2}" y2="${sh.y2}" stroke="${c}" stroke-width="${sw}" stroke-dasharray="${6 / s} ${5 / s}" pointer-events="none"/>` +
+      hd("p1", sh.x1, sh.y1) + hd("p2", sh.x2, sh.y2);
+  } else {
+    const bx = bbox(sh), m = 4 / s;
+    out = `<rect x="${bx.x - m}" y="${bx.y - m}" width="${bx.w + m * 2}" height="${bx.h + m * 2}" fill="none" stroke="${c}" stroke-width="${sw}" stroke-dasharray="${6 / s} ${5 / s}" pointer-events="none"/>`;
+    if (sh.type !== "text") out += hd("nw", sh.x, sh.y) + hd("ne", sh.x + sh.w, sh.y) + hd("sw", sh.x, sh.y + sh.h) + hd("se", sh.x + sh.w, sh.y + sh.h);
+  }
+  overlayG.innerHTML = hot + out;
+}
+function renderStatus() {
+  const el = $("#status"); let t = "", cls = "pill";
+  if (S.mode === "loading" || (S.mode === "db" && !S.loaded)) { t = S.stale ? "연결 지연" : "불러오는 중"; if (S.stale) cls += " warn"; }
+  else if (!S.canWrite) { t = "읽기 전용"; cls += " warn"; }
+  else if (S.saving.size || S.dirty.size) t = "저장 중…";
+  else if (S.stale) { t = "연결 지연"; cls += " warn"; }
+  else if (S.mode === "local") { t = "이 기기에만 저장"; cls += " warn"; }
+  else {
+    const b = board(), at = Math.max(S.lastSavedAt, b ? b.updatedAt : 0);
+    t = at ? "저장됨 " + new Date(at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false }) : "저장됨";
+  }
+  el.className = cls; el.textContent = t;
+}
+function renderButtons() {
+  const h = S.cur ? hist() : { u: [], r: [] };
+  $("#undoBtn").disabled = !h.u.length || !S.canWrite;
+  $("#redoBtn").disabled = !h.r.length || !S.canWrite;
+}
+function renderTop() {
+  const sel = $("#boardSel"), list = sortedBoards();
+  if (!list.length) sel.innerHTML = `<option value="">보드 없음</option>`;
+  else {
+    // 게임 화면의 기본 보드는 화면 묶음별로, 나머지는 '다른 보드'로 묶는다.
+    const used = new Set(); let html = "";
+    groupedScreens().forEach(([g, items]) => {
+      const opts = items.filter(s => s.board && S.boards.has(s.board)).map(s => { used.add(s.board); return `<option value="${esc(s.board)}">${esc(s.order + ". " + s.title)}</option>`; }).join("");
+      if (opts) html += `<optgroup label="화면 · ${esc(g)}">${opts}</optgroup>`;
+    });
+    const rest = list.filter(b => !used.has(b.id)).map(b => `<option value="${esc(b.id)}">${esc(b.title)}</option>`).join("");
+    html += used.size ? (rest ? `<optgroup label="다른 보드">${rest}</optgroup>` : "") : rest;
+    sel.innerHTML = html;
+  }
+  sel.value = S.cur || ""; sel.disabled = !list.length;
+  const b = board(), cs = curScreen();
+  $("#sysLabel").textContent = b && b.system ? b.system : "";
+  const a = boardAsk(b), tags = [];
+  if (cs && b && cs.board !== b.id) tags.push("관련: " + cs.title);
+  if (b && b.draft) tags.push("Claude 초안");
+  if (a) tags.push(ASK_ST[a.status]);
+  $("#countLabel").textContent = b ? "도형 " + b.shapes.length + "개" + (tags.length ? " · " + tags.join(" · ") : "") : "";
+  const n = openAskCount(), badge = $("#askBadge");
+  badge.hidden = !n; badge.textContent = n > 9 ? "9+" : String(n);
+  $("#askBtn").setAttribute("aria-label", n ? `그림 요청 ${n}건` : "그림 요청");
+  $("#askBtn").hidden = S.mode !== "db";
+  $("#scrBtn").hidden = S.mode !== "db";
+  let nBad = 0;
+  if (S.screens.size) flowCheck().res.forEach(w => { if (w.some(x => x !== "보드 없음")) nBad++; });
+  const sb = $("#scrBadge"); sb.hidden = !nBad; sb.textContent = nBad > 9 ? "9+" : String(nBad);
+  $("#scrBtn").setAttribute("aria-label", nBad ? `게임 화면 목록 — 흐름 문제 ${nBad}곳` : "게임 화면 목록");
+  $("#boardBtn").disabled = !b; $("#exportBtn").disabled = !b;
+  $("#newBtn").disabled = !S.canWrite || S.mode === "loading";
+}
+function renderTools() {
+  document.querySelectorAll(".tool").forEach(t => {
+    t.setAttribute("aria-pressed", String(t.dataset.tool === S.tool));
+    t.disabled = !board() || (S.play && t.dataset.tool !== "select") || (!S.canWrite && t.dataset.tool !== "select");
+  });
+  stage.style.cursor = S.play ? "pointer" : S.tool === "select" ? "default" : "crosshair";
+}
+function renderMsg() {
+  const box = $("#overlayMsg"), card = $("#overlayCard");
+  let html = "";
+  if (S.mode === "loading" || (S.mode === "db" && !S.loaded)) {
+    html = S.stale
+      ? `<h2>저장 공간에 아직 닿지 않았습니다</h2><p>연결되는 대로 보드를 불러옵니다. 페이지를 닫지 말고 잠시 기다려 주세요.</p>`
+      : `<h2>보드를 불러오는 중</h2><p>저장된 화면 구도를 가져오고 있습니다.</p>`;
+  } else if (!S.boards.size) {
+    html = `<h2>아직 보드가 없습니다</h2><p>보드 하나가 게임 화면 한 장(720×1280)입니다. 박스·원·글자·화살표로 UI 배치나 전투 구도를 그려 두면 Claude가 저장된 좌표를 그대로 읽습니다.</p>` +
+      (S.canWrite ? `<button class="btn primary" id="emptyNew">새 보드 만들기</button>` : "");
+  }
+  box.hidden = !html; card.innerHTML = html;
+  const nb = $("#emptyNew"); if (nb) nb.onclick = openNewSheet;
+}
+function renderIns() {
+  const sh = S.sel && !S.play ? shape(S.sel) : null, ins = $("#ins");
+  ins.hidden = !sh; if (!sh) return;
+  renderInsLink(sh);
+  if (window.matchMedia("(min-width: 900px)").matches) $("#insMore").open = true;
+  const ro = !S.canWrite;
+  $("#insType").textContent = TYPE_NAME[sh.type]; $("#insId").textContent = sh.id;
+  setVal($("#insLabel"), sh.label); $("#insLabel").readOnly = ro;
+  $("#insTags").innerHTML = TAGS.map(([k, n]) => `<button class="tag" data-tag="${k}" style="--c:var(--${k})" aria-pressed="${sh.tag === k}" ${ro ? "disabled" : ""}><i></i>${n}</button>`).join("");
+  const isA = sh.type === "arrow", isT = sh.type === "text";
+  $("#numsLbl").textContent = isA ? "시작 x, y → 끝 x, y (게임 px)" : isT ? "위치 x, y (게임 px, 글자 왼쪽 위)" : "x, y, 너비, 높이 (게임 px, 왼쪽 위 기준)";
+  const vals = isA ? [sh.x1, sh.y1, sh.x2, sh.y2] : [sh.x, sh.y, sh.w, sh.h];
+  const aria = isA ? ["시작 x", "시작 y", "끝 x", "끝 y"] : ["x", "y", "너비", "높이"];
+  ["nA", "nB", "nC", "nD"].forEach((k, i) => {
+    const el = $("#" + k); el.hidden = isT && i > 1; el.readOnly = ro; el.setAttribute("aria-label", aria[i]);
+    if (!(isT && i > 1)) setVal(el, String(vals[i]));
+  });
+  setVal($("#insSize"), String(sh.size)); $("#insSize").disabled = ro; $("#insSizeOut").textContent = sh.size;
+  ["dupBtn", "frontBtn", "backBtn", "delBtn"].forEach(k => { $("#" + k).disabled = ro; });
+}
+function setVal(el, v) { if (document.activeElement !== el && el.value !== v) el.value = v; }
+/* 선택한 도형을 누르면 갈 화면(제안). 코드 연결은 읽기만 보여 준다. */
+function renderInsLink(sh) {
+  const s = curScreen(), wrap = $("#insLinkWrap"), sel = $("#insLink");
+  wrap.hidden = !s || sh.type === "arrow"; if (wrap.hidden) return;
+  const code = s.links.filter(l => l.shape === sh.id && l.kind === "code"), prop = s.links.find(l => l.shape === sh.id && l.kind === "proposal");
+  if (document.activeElement !== sel) { sel.innerHTML = screenOpts(prop ? prop.to : "", code.length ? "제안 없음" : "이동 없음"); sel.value = prop ? prop.to : ""; }
+  sel.disabled = !S.canWrite;
+  $("#insLinkInfo").textContent = code.length ? "코드: " + code.map(l => "→ " + scrTitle(l.to) + (l.label ? " (" + l.label + ")" : "")).join(", ") : "고르면 이 화면의 연결 제안으로 저장됩니다.";
+}
+$("#insLink").addEventListener("change", e => {
+  const s = curScreen(), sh = shape(S.sel); if (!s || !sh || !S.canWrite) return;
+  const links = s.links.filter(l => !(l.shape === sh.id && l.kind === "proposal"));
+  if (e.target.value) links.push({ id: uid("p"), to: e.target.value, how: "tap", label: (sh.label.split("\n")[0] || "").replace(/^\[터치\]\s*/, ""), cond: "", shape: sh.id, kind: "proposal", src: "" });
+  updateScreen(s.id, { links }, e.target.value ? "연결 제안으로 저장했습니다." : "연결 제안을 뺐습니다.");
+});
+function render() { renderTop(); renderCanvas(); renderIns(); renderTools(); renderButtons(); renderStatus(); renderMsg(); renderAsks(); renderBg(); renderPlay(); }
+
+/* ---------- 도구 ---------- */
+function setTool(t) { S.tool = t; if (t !== "select") { S.sel = null; renderIns(); renderOverlay(); } renderTools(); }
+function createAt(w) {
+  const b = board(); if (!b) return;
+  const t = S.tool, sh = { id: uid("s"), type: t, tag: S.lastTag, label: "", size: 26 };
+  if (t === "rect") Object.assign(sh, { x: snap(w.x - 90), y: snap(w.y - 50), w: 180, h: 100 });
+  if (t === "circle") Object.assign(sh, { x: snap(w.x - 60), y: snap(w.y - 60), w: 120, h: 120 });
+  if (t === "text") Object.assign(sh, { x: snap(w.x), y: snap(w.y), size: 32, label: "글자" });
+  if (t === "arrow") Object.assign(sh, { x1: snap(w.x - 90), y1: snap(w.y), x2: snap(w.x + 90), y2: snap(w.y) });
+  begin(); b.shapes.push(fixShape(sh)); commit();
+  S.sel = sh.id; S.tool = "select"; render();
+  if (t === "text") { const el = $("#insLabel"); el.focus(); el.select(); }
+}
+function dupSel() {
+  const b = board(), sh = shape(S.sel); if (!sh || !S.canWrite) return;
+  const c = clone(sh); c.id = uid("s");
+  if (c.type === "arrow") { c.x1 += 20; c.y1 += 20; c.x2 += 20; c.y2 += 20; } else { c.x += 20; c.y += 20; }
+  begin(); b.shapes.push(c); commit(); S.sel = c.id; render();
+}
+function delSel() {
+  const b = board(); if (!b || !S.sel || !S.canWrite) return;
+  begin(); b.shapes = b.shapes.filter(s => s.id !== S.sel); commit(); S.sel = null; render();
+}
+function zorder(front) {
+  const b = board(), sh = shape(S.sel); if (!sh || !S.canWrite) return;
+  begin(); b.shapes = b.shapes.filter(s => s !== sh); front ? b.shapes.push(sh) : b.shapes.unshift(sh); commit(); renderCanvas();
+}
+
+/* ---------- 포인터: 이동·크기·확대 ---------- */
+const ptrs = new Map(); let act = null, lastTap = { id: null, t: 0 };
+function toWorld(cx, cy) { const r = stage.getBoundingClientRect(); return { x: (cx - r.left - S.view.tx) / S.view.s, y: (cy - r.top - S.view.ty) / S.view.s }; }
+function endAct() { if (act && (act.kind === "move" || act.kind === "resize")) commit(); act = null; }
+stage.addEventListener("pointerdown", e => {
+  if (!board()) return;
+  try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 2) {
+    endAct();
+    const [a, b] = [...ptrs.values()];
+    act = { kind: "pinch", d0: Math.hypot(a.x - b.x, a.y - b.y) || 1, m0: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, s0: S.view.s, tx0: S.view.tx, ty0: S.view.ty };
+    return;
+  }
+  if (ptrs.size > 2) return;
+  const w = toWorld(e.clientX, e.clientY);
+  if (S.play) { act = { kind: "pan", sx: e.clientX, sy: e.clientY, start: w, moved: false, tx: S.view.tx, ty: S.view.ty, playTap: true }; return; }
+  if (S.tool !== "select") { if (S.canWrite) createAt(w); return; }
+  const h = e.target.closest && e.target.closest("[data-h]"), g = e.target.closest && e.target.closest("[data-id]");
+  const base = { sx: e.clientX, sy: e.clientY, start: w, moved: false };
+  if (h && S.sel && S.canWrite) { begin(); act = Object.assign(base, { kind: "resize", h: h.dataset.h, orig: clone(shape(S.sel)) }); return; }
+  if (g) {
+    const id = g.dataset.id;
+    if (S.sel !== id) { S.sel = id; renderIns(); renderOverlay(); }
+    if (S.canWrite) { begin(); act = Object.assign(base, { kind: "move", id, orig: clone(shape(id)) }); }
+    else act = Object.assign(base, { kind: "pan", tx: S.view.tx, ty: S.view.ty });
+    return;
+  }
+  act = Object.assign(base, { kind: "pan", tx: S.view.tx, ty: S.view.ty, deselect: true });
+});
+stage.addEventListener("pointermove", e => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (!act) return;
+  if (act.kind === "pinch") {
+    if (ptrs.size < 2) return;
+    const [a, b] = [...ptrs.values()], r = stage.getBoundingClientRect();
+    const d = Math.hypot(a.x - b.x, a.y - b.y), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const s = clamp(act.s0 * d / act.d0, 0.15, 6);
+    const wx = (act.m0.x - r.left - act.tx0) / act.s0, wy = (act.m0.y - r.top - act.ty0) / act.s0;
+    S.view = { s, tx: m.x - r.left - wx * s, ty: m.y - r.top - wy * s, fit: false }; applyView(); return;
+  }
+  if (!act.moved && Math.hypot(e.clientX - act.sx, e.clientY - act.sy) < 4) return;
+  act.moved = true;
+  if (act.kind === "pan") { S.view.tx = act.tx + e.clientX - act.sx; S.view.ty = act.ty + e.clientY - act.sy; S.view.fit = false; applyView(); return; }
+  const w = toWorld(e.clientX, e.clientY), sh = shape(S.sel), o = act.orig; if (!sh) return;
+  if (act.kind === "move") {
+    const dx = snap(w.x - act.start.x), dy = snap(w.y - act.start.y);
+    if (sh.type === "arrow") { sh.x1 = o.x1 + dx; sh.y1 = o.y1 + dy; sh.x2 = o.x2 + dx; sh.y2 = o.y2 + dy; }
+    else { sh.x = o.x + dx; sh.y = o.y + dy; }
+  } else if (act.kind === "resize") {
+    if (act.h === "p1") { sh.x1 = snap(w.x); sh.y1 = snap(w.y); }
+    else if (act.h === "p2") { sh.x2 = snap(w.x); sh.y2 = snap(w.y); }
+    else {
+      let L = o.x, T = o.y, R = o.x + o.w, B = o.y + o.h;
+      if (act.h.includes("w")) L = Math.min(snap(w.x), R - MIN); else R = Math.max(snap(w.x), L + MIN);
+      if (act.h.includes("n")) T = Math.min(snap(w.y), B - MIN); else B = Math.max(snap(w.y), T + MIN);
+      if (e.shiftKey || sh.type === "circle" && o.w === o.h && e.altKey) { const sz = Math.max(R - L, B - T); if (act.h.includes("w")) L = R - sz; else R = L + sz; if (act.h.includes("n")) T = B - sz; else B = T + sz; }
+      sh.x = L; sh.y = T; sh.w = R - L; sh.h = B - T;
+    }
+  }
+  renderCanvas(); renderInsNums(sh);
+});
+function renderInsNums(sh) {
+  const vals = sh.type === "arrow" ? [sh.x1, sh.y1, sh.x2, sh.y2] : [sh.x, sh.y, sh.w, sh.h];
+  ["nA", "nB", "nC", "nD"].forEach((k, i) => { if (vals[i] != null) setVal($("#" + k), String(vals[i])); });
+}
+function pointerEnd(e) {
+  ptrs.delete(e.pointerId);
+  if (!act) return;
+  if (act.kind === "pinch") { if (ptrs.size < 2) act = null; return; }
+  const a = act; endAct();
+  if (a.kind === "pan" && !a.moved && a.playTap) { playTapAt(a.start); return; }
+  if (a.kind === "pan" && !a.moved && a.deselect) { S.sel = null; renderIns(); renderOverlay(); }
+  if (a.kind === "move" && !a.moved) {
+    const now = Date.now();
+    if (lastTap.id === a.id && now - lastTap.t < 380) { const el = $("#insLabel"); el.focus(); el.select(); lastTap = { id: null, t: 0 }; }
+    else lastTap = { id: a.id, t: now };
+  }
+  renderTop(); renderStatus();
+}
+stage.addEventListener("pointerup", pointerEnd);
+stage.addEventListener("pointercancel", pointerEnd);
+stage.addEventListener("wheel", e => {
+  e.preventDefault();
+  const r = stage.getBoundingClientRect(), f = Math.exp(-e.deltaY * 0.0015);
+  const s = clamp(S.view.s * f, 0.15, 6), px = e.clientX - r.left, py = e.clientY - r.top;
+  const wx = (px - S.view.tx) / S.view.s, wy = (py - S.view.ty) / S.view.s;
+  S.view = { s, tx: px - wx * s, ty: py - wy * s, fit: false }; applyView();
+}, { passive: false });
+new ResizeObserver(() => { if (S.view.fit) fit(); }).observe($("#wrap"));
+
+/* ---------- 속성 패널 입력 ---------- */
+const lab = $("#insLabel");
+lab.addEventListener("focus", begin);
+lab.addEventListener("input", () => { const sh = shape(S.sel); if (!sh || !S.canWrite) return; sh.label = lab.value; renderCanvas(); });
+lab.addEventListener("blur", commit);
+["nA", "nB", "nC", "nD"].forEach((k, i) => {
+  const el = $("#" + k);
+  el.addEventListener("focus", begin);
+  el.addEventListener("input", () => {
+    const sh = shape(S.sel); if (!sh || !S.canWrite) return;
+    const v = Math.round(parseFloat(el.value)); if (!isFinite(v)) return;
+    const keys = sh.type === "arrow" ? ["x1", "y1", "x2", "y2"] : ["x", "y", "w", "h"];
+    sh[keys[i]] = (keys[i] === "w" || keys[i] === "h") ? Math.max(MIN, v) : v; renderCanvas();
+  });
+  el.addEventListener("blur", () => { commit(); renderIns(); });
+});
+const sz = $("#insSize");
+sz.addEventListener("pointerdown", begin); sz.addEventListener("focus", begin);
+sz.addEventListener("input", () => { const sh = shape(S.sel); if (!sh || !S.canWrite) return; begin(); sh.size = +sz.value; $("#insSizeOut").textContent = sz.value; renderCanvas(); });
+sz.addEventListener("change", commit);
+$("#insTags").addEventListener("click", e => {
+  const t = e.target.closest("[data-tag]"), sh = shape(S.sel); if (!t || !sh || !S.canWrite) return;
+  begin(); sh.tag = t.dataset.tag; S.lastTag = sh.tag; commit(); renderCanvas(); renderIns();
+});
+$("#dupBtn").onclick = dupSel; $("#delBtn").onclick = delSel;
+$("#frontBtn").onclick = () => zorder(true); $("#backBtn").onclick = () => zorder(false);
+
+/* ---------- 위·아래 막대 ---------- */
+$("#tools").addEventListener("click", e => { const t = e.target.closest("[data-tool]"); if (t && !t.disabled) setTool(t.dataset.tool); });
+$("#boardSel").addEventListener("change", e => { flushAll(); selectBoard(e.target.value); });
+$("#newBtn").onclick = openNewSheet;
+$("#undoBtn").onclick = undo; $("#redoBtn").onclick = redo; $("#fitBtn").onclick = () => fit();
+$("#nSpec").addEventListener("change", updateNewPreview);
+$("#nSuffix").addEventListener("input", updateNewPreview);
+$("#nFree").addEventListener("input", updateNewPreview);
+$("#nCancel").onclick = closeSheets;
+$("#nCreate").onclick = createBoard;
+
+function fillBoardSheetSpec() {
+  const b = board(); if (!b) return;
+  const sel = $("#bSystem");
+  if (document.activeElement !== sel) { sel.innerHTML = specOptions(b.system, "명세 없음"); sel.value = b.system; }
+  const sp = S.specs.get(b.system), info = $("#bSpecInfo");
+  if (sp) {
+    info.innerHTML = `명세 상태: ${esc(sp.status)}${sp.version ? " · v" + esc(sp.version) : ""}` +
+      (sp.specUrl ? ` · <a href="${esc(sp.specUrl)}" target="_blank" rel="noopener">명세 열기</a>` : "") +
+      (sp.planUrl ? ` · <a href="${esc(sp.planUrl)}" target="_blank" rel="noopener">[기획] 열기</a>` : "");
+  } else info.textContent = b.system ? "명세 목록에 없는 ID입니다." : "명세와 묶으면 Notion 반영 문장을 만들 수 있습니다.";
+  renderBoardAsk();
+  renderRequest();
+}
+function versionTitle(b) {
+  const base = b.title.replace(/ v\d+$/, "");
+  let n = 0;
+  S.boards.forEach(x => { const m = x.title.match(/ v(\d+)$/); if (m && x.title.slice(0, -m[0].length) === base) n = Math.max(n, +m[1]); });
+  return base + " v" + (n + 1);
+}
+function buildRequest(b) {
+  const ref = `화면 구도 보드(${ARTIFACT_URL})의 "${b.title}" 보드(문서 boards/${b.id})`;
+  if (!b.system) return `${ref}를 읽고 도형 배치와 메모를 정리해 줘.`;
+  const sp = S.specs.get(b.system), name = sp && sp.name ? " " + sp.name : "";
+  const freeze = $("#reqFreeze").checked
+    ? ` 반영하기 전에 지금 상태를 "${versionTitle(b)}" 보드로 복사해 고정하고, Notion에는 그 고정본을 링크해 줘.` : "";
+  if ($("#reqSpec").checked) {
+    const st = sp ? sp.status : "";
+    if (!sp || st === "초안" || st === "명세 검토")
+      return `/next spec ${b.system} — ${ref}를 근거로 ${b.system}${name} 명세의 화면·UI 항목을 채워 줘. 좌표·크기는 임시값으로, 새로 정하는 배치는 (잠정)으로 넣어 줘.${freeze}`;
+    return `${ref}를 ${b.system}${name} 명세(현재 ${st})에 반영하고 싶어. 이미 ${st} 단계라 재작업 규칙대로 영향 분석부터 하고, 명세를 고쳐야 하면 진행해 줘. 좌표·크기는 임시값으로, 새로 정하는 배치는 (잠정)으로 넣어 줘.${freeze}`;
+  }
+  return `${ref}를 읽어서 [기획]${b.system}${name} 페이지의 화면·UI 부분에 참고 자료로 넣어 줘. 보드 링크, 도형별 위치 표(게임 px), 보드 메모를 적고, 보드는 참고 그림이므로 규칙 상태는 바꾸지 마.${freeze}`;
+}
+function renderRequest() {
+  const b = board(); if (!b) return;
+  const has = !!b.system;
+  ["reqPlan", "reqSpec", "reqFreeze"].forEach(k => { $("#" + k).disabled = !has; });
+  $("#reqText").value = buildRequest(b);
+}
+function openBoardSheet(focusTitle) {
+  const b = board(); if (!b) return;
+  $("#bTitle").value = b.title; $("#bNote").value = b.note;
+  ["bTitle", "bNote"].forEach(k => { $("#" + k).readOnly = !S.canWrite; });
+  $("#bSystem").disabled = !S.canWrite;
+  $("#bDelete").hidden = !S.canWrite;
+  $("#boardSheet").hidden = false;
+  fillBoardSheetSpec();
+  if (focusTitle) { const t = $("#bTitle"); t.focus(); t.select(); }
+}
+function closeSheets() { ["boardSheet", "exportSheet", "newSheet", "askSheet", "scrSheet"].forEach(k => { $("#" + k).hidden = true; }); $("#jsonOut").hidden = true; }
+$("#boardBtn").onclick = () => openBoardSheet(false);
+$("#bClose").onclick = closeSheets; $("#exClose").onclick = closeSheets; $("#asClose").onclick = closeSheets;
+$("#askBtn").onclick = openAskSheet;
+$("#scrBtn").onclick = () => openScrSheet();
+$("#playBtn").onclick = () => setPlay(!S.play);
+$("#bDelete").onclick = deleteBoard;
+[["bTitle", "title"], ["bNote", "note"]].forEach(([k, f]) => {
+  $("#" + k).addEventListener("input", e => {
+    const b = board(); if (!b || !S.canWrite) return;
+    b[f] = f === "title" ? (e.target.value.trim() || "이름 없는 보드") : e.target.value; touch(b); renderTop(); renderRequest();
+  });
+});
+$("#bSystem").addEventListener("change", e => {
+  const b = board(); if (!b || !S.canWrite) return;
+  b.system = e.target.value; touch(b); renderTop(); fillBoardSheetSpec();
+});
+["reqPlan", "reqSpec", "reqFreeze"].forEach(k => $("#" + k).addEventListener("change", renderRequest));
+$("#reqCopy").onclick = async () => {
+  const t = $("#reqText"); renderRequest();
+  try { await navigator.clipboard.writeText(t.value); toast("문장을 복사했습니다. 다른 세션에 붙여 넣으세요."); }
+  catch (e) { t.focus(); t.select(); toast("자동 복사가 막혀 있어 문장을 선택해 두었습니다. 길게 눌러 복사하세요."); }
+};
+document.querySelectorAll(".sheet-back").forEach(el => el.addEventListener("click", e => { if (e.target === el) closeSheets(); }));
+$("#exportBtn").onclick = () => { $("#exportSheet").hidden = false; };
+
+/* ---------- 내보내기 ---------- */
+function exportSvg(b) {
+  const body = b.shapes.map(sh => shapeMarkup(sh, pal, true)).join("");
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs>${defsMarkup(pal)}</defs>` +
+    `<rect width="${W}" height="${H}" fill="${pal.frame}"/>${body}</svg>`;
+}
+$("#pngBtn").onclick = async () => {
+  const b = board(); if (!b) return;
+  const dl = window.claude && window.claude.use ? await window.claude.use("downloads").catch(() => null) : null;
+  if (!dl) { toast("이 화면에서는 파일 저장을 쓸 수 없습니다. claude.ai에서 열어 주세요."); return; }
+  try {
+    const url = URL.createObjectURL(new Blob([exportSvg(b)], { type: "image/svg+xml" }));
+    const img = new Image();
+    await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = url; });
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
+    cv.getContext("2d").drawImage(img, 0, 0); URL.revokeObjectURL(url);
+    const blob = await new Promise(r => cv.toBlob(r, "image/png"));
+    const name = (b.title.replace(/[\\/:*?"<>|]/g, " ").trim() || "board") + ".png";
+    await dl.save({ filename: name, data: blob });
+    toast("PNG를 저장했습니다.");
+  } catch (e) {
+    if (e && e.code === "declined") return;
+    toast(e && e.code === "rate_limited" ? "저장 창이 이미 열려 있습니다. 잠시 뒤 다시 누르세요." : "PNG를 만들지 못했습니다.");
+  }
+};
+$("#jsonBtn").onclick = async () => {
+  const b = board(); if (!b) return;
+  const txt = JSON.stringify(Object.assign({ id: b.id }, toDoc(b)), null, 1);
+  const out = $("#jsonOut"); out.value = txt; out.hidden = false;
+  try { await navigator.clipboard.writeText(txt); toast("좌표 데이터를 복사했습니다."); }
+  catch (e) { out.focus(); out.select(); toast("자동 복사가 막혀 있어 아래 글을 선택해 두었습니다."); }
+};
+
+/* ---------- 키보드 ---------- */
+document.addEventListener("keydown", e => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement && document.activeElement.tagName);
+  if (e.key === "Escape") { if (!$("#boardSheet").hidden || !$("#exportSheet").hidden || !$("#newSheet").hidden || !$("#askSheet").hidden || !$("#scrSheet").hidden) { closeSheets(); return; } if (S.play && !typing) { setPlay(false); return; } if (!typing) { S.sel = null; setTool("select"); renderIns(); renderOverlay(); } return; }
+  if (typing) return;
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
+  if (mod && e.key.toLowerCase() === "d") { e.preventDefault(); dupSel(); return; }
+  if ((e.key === "Delete" || e.key === "Backspace") && S.sel) { e.preventDefault(); delSel(); return; }
+  const map = { v: "select", r: "rect", b: "rect", c: "circle", o: "circle", t: "text", a: "arrow" };
+  if (!mod && map[e.key.toLowerCase()] && board() && S.canWrite) setTool(map[e.key.toLowerCase()]);
+  if (S.sel && S.canWrite && e.key.startsWith("Arrow")) {
+    e.preventDefault(); const sh = shape(S.sel), st = e.shiftKey ? 10 : 1;
+    const dx = e.key === "ArrowLeft" ? -st : e.key === "ArrowRight" ? st : 0, dy = e.key === "ArrowUp" ? -st : e.key === "ArrowDown" ? st : 0;
+    begin(); if (sh.type === "arrow") { sh.x1 += dx; sh.x2 += dx; sh.y1 += dy; sh.y2 += dy; } else { sh.x += dx; sh.y += dy; }
+    commit(); renderCanvas(); renderInsNums(sh);
+  }
+});
+
+/* ---------- 기타 ---------- */
+let toastT = null;
+function toast(msg) {
+  let el = document.querySelector(".toast"); if (!el) { el = document.createElement("div"); el.className = "toast"; el.setAttribute("role", "status"); document.body.appendChild(el); }
+  el.textContent = msg; clearTimeout(toastT); toastT = setTimeout(() => el.remove(), 2600);
+}
+const mq = window.matchMedia("(prefers-color-scheme: dark)");
+const repaint = () => { readPalette(); renderCanvas(); };
+mq.addEventListener ? mq.addEventListener("change", repaint) : mq.addListener(repaint);
+new MutationObserver(repaint).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushAll(); });
+window.addEventListener("pagehide", flushAll);
+
+start();
+})();
+</script>
+
+</body></html>

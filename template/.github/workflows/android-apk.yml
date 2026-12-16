@@ -1,0 +1,189 @@
+# 안드로이드 테스트 APK — 요청할 때 최신 main으로 만들고 확인을 통과하면 GitHub Release에 올린다.
+# 요청: GitHub 앱 → Actions → Android APK → Run workflow (Claude 토큰 0).
+# 받기: GitHub 앱 → Releases → 최신 apk/0.1.N → __EXE_NAME__-0.1.N.apk 를 눌러 설치.
+# 세부와 키 등록 방법: .claude/skills/next/build.md '안드로이드 APK'.
+name: Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "같은 커밋으로 이미 만든 APK가 있어도 다시 만든다"
+        type: boolean
+        default: false
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: "4.7.2"
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: 이미 만든 커밋인지 확인
+        id: plan
+        env:
+          FORCE: ${{ inputs.force }}
+        run: |
+          existing="$(git tag --points-at HEAD --list 'apk/*' | sort -V | tail -1)"
+          count="$(git tag --list 'apk/*' | wc -l)"
+          n=$((count + 1))
+          echo "n=$n" >> "$GITHUB_OUTPUT"
+          echo "version=0.1.$n" >> "$GITHUB_OUTPUT"
+          echo "prev=$(git tag --list 'apk/*' | sort -V | tail -1)" >> "$GITHUB_OUTPUT"
+          if [ -n "$existing" ] && [ "$FORCE" != "true" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "### 이미 있음: $existing (커밋 $(git rev-parse --short HEAD)) — 새로 만들지 않음" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Godot 설치
+        if: steps.plan.outputs.skip == 'false'
+        run: |
+          name="Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          curl -fsSL --retry 3 -o /tmp/godot.zip \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/${name}.zip"
+          sudo unzip -q -o /tmp/godot.zip -d /opt/godot
+          sudo ln -sf "/opt/godot/${name}" /usr/local/bin/godot
+          godot --version
+
+      - name: 내보내기 템플릿 캐시
+        if: steps.plan.outputs.skip == 'false'
+        id: tcache
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+          key: godot-android-templates-${{ env.GODOT_VERSION }}
+
+      - name: 내보내기 템플릿 받기 (안드로이드만 풀기)
+        if: steps.plan.outputs.skip == 'false' && steps.tcache.outputs.cache-hit != 'true'
+        run: |
+          dest="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$dest"
+          curl -fsSL --retry 3 -o /tmp/templates.tpz \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -q -j -o /tmp/templates.tpz 'templates/android_*' 'templates/version.txt' -d "$dest"
+          rm -f /tmp/templates.tpz
+          ls -la "$dest"
+
+      - uses: actions/setup-java@v4
+        if: steps.plan.outputs.skip == 'false'
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: 편집기 설정 (SDK·JDK 경로)과 서명 키
+        if: steps.plan.outputs.skip == 'false'
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_DEBUG_KEYSTORE_B64 }}
+        run: |
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          mkdir -p ~/.config/godot
+          for f in editor_settings-4.tres "editor_settings-${GODOT_VERSION%.*}.tres"; do
+            printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/android_sdk_path = "%s"\nexport/android/java_sdk_path = "%s"\n' \
+              "$sdk" "$JAVA_HOME" > ~/.config/godot/"$f"
+          done
+          ks="$RUNNER_TEMP/debug.keystore"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$ks"
+            echo "temp_key=false" >> "$GITHUB_ENV"
+          else
+            keytool -genkeypair -v -keystore "$ks" -storepass android -keypass android \
+              -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US" >/dev/null 2>&1
+            echo "temp_key=true" >> "$GITHUB_ENV"
+            echo "::warning::ANDROID_DEBUG_KEYSTORE_B64 Secret이 없어 임시 키로 서명함 — 설치 전에 이전 버전을 지워야 함"
+          fi
+          {
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PATH=$ks"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey"
+            echo "GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android"
+          } >> "$GITHUB_ENV"
+          echo "build_tools=$(ls -d "$sdk"/build-tools/* | sort -V | tail -1)" >> "$GITHUB_ENV"
+
+      - name: ① 전체 테스트
+        if: steps.plan.outputs.skip == 'false'
+        run: bash tools/test.sh
+
+      - name: ② 시작 화면 확인 (headless, 오류 없이 뜨는지)
+        if: steps.plan.outputs.skip == 'false'
+        run: |
+          timeout 120 godot --headless --path . --quit-after 180 > start.log 2>&1 || true
+          tail -20 start.log
+          if grep -E 'SCRIPT ERROR|Parse Error|Failed to load script' start.log; then
+            echo "::error::시작 화면에서 스크립트 오류"; exit 1
+          fi
+
+      - name: ③ APK 내보내기
+        if: steps.plan.outputs.skip == 'false'
+        env:
+          N: ${{ steps.plan.outputs.n }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          # name="Android" 프리셋의 번호를 찾아 그 options 구간의 버전만 바꾼다(프리셋 순서가 바뀌어도 동작)
+          idx="$(awk '/^\[preset\.[0-9]+\]$/{gsub(/[^0-9]/,"");i=$0} /^name="Android"$/{print i; exit}' export_presets.cfg)"
+          test -n "$idx" || { echo "::error::export_presets.cfg에 Android 프리셋이 없음"; exit 1; }
+          sed -i -E "/^\[preset\.${idx}\.options\]/,/^\[preset\./{s/^version\/code=.*/version\/code=${N}/;s/^version\/name=.*/version\/name=\"${VERSION}\"/}" export_presets.cfg
+          grep -E '^version/(code|name)=' export_presets.cfg
+          mkdir -p build/android
+          out="build/android/__EXE_NAME__-${VERSION}.apk"
+          godot --headless --path . --export-release "Android" "$out" 2>&1 | tail -30
+          test -s "$out" || { echo "::error::APK가 만들어지지 않음"; exit 1; }
+          echo "apk=$out" >> "$GITHUB_ENV"
+
+      - name: ④ 서명·버전 검사
+        if: steps.plan.outputs.skip == 'false'
+        env:
+          N: ${{ steps.plan.outputs.n }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          "$build_tools/apksigner" verify --print-certs "$apk" | head -3
+          badge="$("$build_tools/aapt" dump badging "$apk" | head -1)"
+          echo "$badge"
+          echo "$badge" | grep -q "name='__ANDROID_PACKAGE__'" || { echo "::error::패키지 이름 다름"; exit 1; }
+          echo "$badge" | grep -q "versionCode='${N}'" || { echo "::error::versionCode 다름"; exit 1; }
+          echo "$badge" | grep -q "versionName='${VERSION}'" || { echo "::error::versionName 다름"; exit 1; }
+
+      - name: ⑤ Release 올리기
+        if: steps.plan.outputs.skip == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plan.outputs.version }}
+          PREV: ${{ steps.plan.outputs.prev }}
+        run: |
+          short="$(git rev-parse --short HEAD)"
+          kst="$(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M') KST"
+          size="$(du -h "$apk" | cut -f1)"
+          {
+            echo "커밋 \`$short\` · $kst · $size"
+            echo
+            if [ "$temp_key" = "true" ]; then
+              echo "> ⚠ 임시 키로 서명됨 — 이전 버전을 지운 뒤 설치하세요."
+              echo
+            fi
+            echo "확인: 전체 테스트 ✔ · 시작 화면 ✔ · 서명·버전 ✔"
+            echo
+            if [ -n "$PREV" ]; then
+              echo "### $PREV 이후 바뀐 것"
+              git log --no-merges --format='- %s' "$PREV..HEAD" | head -40
+            else
+              echo "### 최근 커밋"
+              git log --no-merges --format='- %s' -20
+            fi
+          } > notes.md
+          gh release create "apk/$VERSION" "$apk" --target "$(git rev-parse HEAD)" \
+            --title "APK $VERSION ($short)" --notes-file notes.md --latest
+          echo "### 올림: APK $VERSION ($short) · $size" >> "$GITHUB_STEP_SUMMARY"

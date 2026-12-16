@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<title>__GAME_NAME__ 도감</title>
+<meta name="claude:search" content="게임 수치를 표로 모아 보는 도감. 전투·몬스터·레벨별 성장·탐사·장비·마을 시설 수치를 묶음별 표로 보고, 칸의 값을 고쳐 반영 요청을 보낸다. 동료·직군 탭과 반영 요청 목록이 있다.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 레이아웃: 위 띠(이름·사본 커밋) → 탭(수치표·제안) → 표 묶음(폰 1열, 넓은 표는 가로 스크롤) + 바닥 고정 '반영 요청' 띠 */
+:root {
+  --bg: #eef0ee; --panel: #fbfcfb; --ink: #1d2422; --muted: #5b6662; --line: #cfd6d2;
+  --brass: #9a6b12; --brass-soft: #f3e6c8; --steel: #3d5a6b; --steel-soft: #dde8ee;
+  --ok: #2f7a4a; --ok-soft: #dcefe2; --warn: #9a5a00; --warn-soft: #f6e6cc; --bad: #a33a2e; --bad-soft: #f5dcd8;
+  --font-display: "Do Hyeon", "IBM Plex Sans KR", system-ui, sans-serif;
+  --font-body: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #151a19; --panel: #1d2422; --ink: #e6ebe8; --muted: #9aa6a1; --line: #33403c;
+  --brass: #e0ad4f; --brass-soft: #3a2f18; --steel: #8fb4c8; --steel-soft: #22323a;
+  --ok: #6cc28c; --ok-soft: #1e3427; --warn: #e8a64a; --warn-soft: #3a2c16; --bad: #ec8577; --bad-soft: #3d2320; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #151a19; --panel: #1d2422; --ink: #e6ebe8; --muted: #9aa6a1; --line: #33403c;
+  --brass: #e0ad4f; --brass-soft: #3a2f18; --steel: #8fb4c8; --steel-soft: #22323a;
+  --ok: #6cc28c; --ok-soft: #1e3427; --warn: #e8a64a; --warn-soft: #3a2c16; --bad: #ec8577; --bad-soft: #3d2320; color-scheme: dark }
+* { box-sizing: border-box }
+html, body { background: var(--bg); color: var(--ink) }
+body { font-family: var(--font-body); font-size: 15px; line-height: 1.55;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 0 120px }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg) }
+.wrap { max-width: 1080px; margin: 0 auto }
+header.top { padding-block: 22px 12px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-end; justify-content: space-between }
+h1 { font-family: var(--font-display); font-weight: 400; font-size: 34px; line-height: 1.1; margin: 0; text-wrap: balance }
+.sub { color: var(--muted); font-size: 13px; margin: 4px 0 0 }
+.stamp { font-family: var(--font-mono); font-size: 12px; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; background: var(--panel) }
+.notice { font-size: 13px; color: var(--muted); padding: 10px 12px; border-left: 3px solid var(--brass); background: var(--brass-soft); border-radius: 0 6px 6px 0; margin-bottom: 14px }
+.notice b { color: var(--ink); font-weight: 500 }
+nav.tabs { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg); display: flex; gap: 6px; overflow-x: auto; padding-block: 8px; border-bottom: 1px solid var(--line); margin-bottom: 14px }
+nav.tabs button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 999px; padding: 6px 14px; cursor: pointer; white-space: nowrap }
+nav.tabs button[aria-selected="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink) }
+nav.tabs .n { font-family: var(--font-mono); font-size: 11px; opacity: .7; margin-left: 4px }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px }
+.jump { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px }
+.jump a { font-size: 12px; color: var(--steel); background: var(--steel-soft); padding: 2px 10px; border-radius: 999px; text-decoration: none }
+.jump .jg { flex-basis: 100%; font-size: 12px; font-weight: 600; color: var(--ink); margin-top: 4px }
+figure.chart { margin: 4px 0 12px }
+figure.chart figcaption { font-size: 13px; font-weight: 600; margin-bottom: 4px }
+figure.chart svg { display: block; width: 100%; height: auto; max-width: 720px }
+h2.grp { font-size: 18px; margin: 26px 0 10px; padding-top: 10px; border-top: 2px solid var(--line) }
+.layers { display: grid; gap: 14px }
+.layer { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; min-width: 0; scroll-margin-top: 64px }
+.layer .h { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: baseline; justify-content: space-between }
+.layer h2 { font-family: var(--font-display); font-weight: 400; font-size: 21px; margin: 0 }
+.layer p.d { margin: 4px 0 10px; color: var(--muted); font-size: 13px; max-width: 70ch }
+.chips { display: flex; flex-wrap: wrap; gap: 4px }
+.chip { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--steel-soft); color: var(--steel); white-space: nowrap }
+.chip.brass { background: var(--brass-soft); color: var(--brass) }
+.chip.ok { background: var(--ok-soft); color: var(--ok) }
+.chip.warn { background: var(--warn-soft); color: var(--warn) }
+.chip.bad { background: var(--bad-soft); color: var(--bad) }
+.scroll { overflow-x: auto }
+table { border-collapse: collapse; font-size: 13px; width: 100%; font-variant-numeric: tabular-nums }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; white-space: nowrap }
+th { color: var(--muted); font-weight: 500; font-size: 12px }
+th.u { font-family: var(--font-mono); font-weight: 400; font-size: 11px }
+td.num, th.num { text-align: right }
+.mono { font-family: var(--font-mono); font-size: 12px }
+.muted { color: var(--muted) }
+input.v { font: inherit; font-family: var(--font-mono); font-size: 13px; width: 5.5em; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--ink); text-align: right }
+input.v.t { width: 6.5em; text-align: left; font-family: var(--font-body) }
+input.v.chg { border-color: var(--brass); background: var(--brass-soft); font-weight: 500 }
+input.v.err { border-color: var(--bad); background: var(--bad-soft) }
+.ro { font-family: var(--font-mono); font-size: 13px; color: var(--muted) }
+.pend { display: block; font-size: 11px; color: var(--warn); margin-top: 2px }
+.derived { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px }
+.derived h3 { margin: 0 0 4px; font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: .04em }
+.bar { display: inline-block; height: 8px; width: 80px; background: var(--line); border-radius: 4px; overflow: hidden; vertical-align: middle; margin-left: 6px }
+.bar i { display: block; height: 100%; background: var(--steel) }
+.state { padding: 28px 16px; text-align: center; color: var(--muted); border: 1px dashed var(--line); border-radius: 10px }
+.dock { position: fixed; z-index: 8; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--line);
+  padding: 10px max(16px, env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)) }
+.dock .in { max-width: 1080px; margin: 0 auto; display: flex; flex-wrap: wrap; gap: 8px; align-items: center }
+.dock .cnt { font-weight: 500; min-width: 0 }
+.dock textarea { font: inherit; font-size: 14px; flex: 1 1 220px; min-width: 0; min-height: 38px; height: 38px; resize: vertical; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink) }
+.btn { font: inherit; font-weight: 500; border: 0; border-radius: 8px; padding: 9px 14px; background: var(--brass); color: var(--panel); cursor: pointer }
+.btn:disabled { opacity: .5; cursor: default }
+.btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 400 }
+.msg { font-size: 13px; flex-basis: 100% }
+.msg:empty { display: none }
+.msg.err { color: var(--bad) } .msg.ok { color: var(--ok) }
+.plist { display: flex; flex-direction: column; gap: 8px }
+.prow { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0 }
+.prow .h { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; align-items: center }
+.chg { font-size: 14px; overflow-wrap: anywhere }
+.chg s { color: var(--muted) }
+.resp { font-size: 13px; color: var(--muted); border-left: 2px solid var(--line); padding-left: 8px; overflow-wrap: anywhere }
+.small { font-size: 12px; padding: 4px 10px }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <h1>__GAME_NAME__ 도감</h1>
+      <p class="sub">전투·상자·출현·돈·산소 수치표와 동료 데이터. 수치표 칸의 값을 고치고 '반영 요청'을 누르면 다음 빌드에 들어갑니다.</p>
+    </div>
+    <span class="stamp" id="stamp">사본 불러오는 중…</span>
+  </header>
+  <div class="notice"><b>사본입니다.</b> 원본은 저장소 <span class="mono">data/*.gd</span>입니다. 반영 요청은 다음 <span class="mono">/next</span>나 빌드 직전 점검이 읽어 임시값이면 바로 넣고, <b>확정</b> 표시 값은 명세를 고친 뒤 넣습니다. <span id="pending"></span></div>
+  <nav class="tabs" role="tablist" id="tabs"></nav>
+  <main id="view"><div class="state">수치표를 불러오는 중입니다.</div></main>
+</div>
+<div class="dock" id="dock" hidden>
+  <div class="in">
+    <span class="cnt" id="dcnt"></span>
+    <textarea id="dnote" placeholder="메모 (왜 바꾸는지, 선택)" aria-label="메모"></textarea>
+    <button class="btn ghost" id="dreset" type="button">되돌리기</button>
+    <button class="btn" id="dgo" type="button">반영 요청</button>
+    <div class="msg" id="dmsg"></div>
+  </div>
+</div>
+
+<script>
+const TABS = [{ key: "balance", label: "수치표" }, { key: "crew", label: "동료" }, { key: "jobs", label: "직군" }, { key: "prop", label: "반영 요청" }];
+const STATUS = { requested: ["요청됨", "warn"], applied: ["반영됨", "ok"], spec: ["명세로 넘김", "brass"], skipped: ["반영 안 함", "bad"] };
+const UNIT = { "%": "%", int: "정수", float: "실수", text: "글자", ref: "참조" };
+const state = { tab: readTab(), bal: null, crew: null, crewQ: "", jobs: null, jobsQ: "", jobsOnly: false, props: [], draft: loadDraft(), loaded: false, failed: "", db: null, me: "" };
+
+function readTab() { const h = (location.hash || "").slice(1); return TABS.some(t => t.key === h) ? h : "balance"; }
+function setTab(k) { state.tab = k; if (location.hash !== "#" + k) history.replaceState(null, "", "#" + k); render(); }
+window.addEventListener("hashchange", () => { const h = readTab(); if (h !== state.tab) { state.tab = h; render(); } });
+function loadDraft() { try { return JSON.parse(localStorage.getItem("balance-draft") || "{}") || {}; } catch (e) { return {}; } }
+function saveDraft() { try { localStorage.setItem("balance-draft", JSON.stringify(state.draft)); } catch (e) {} }
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function fmt(ms) { if (!ms) return ""; const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; }
+
+// 모든 칸: path → {unit, value, label, status}
+function cellIndex() {
+  const ix = {};
+  for (const t of (state.bal && state.bal.tables) || []) {
+    for (const r of t.rows || []) {
+      if (r.path) ix[r.path] = { unit: r.unit, value: r.value, label: `${t.title} · ${r.label}`, status: r.status || t.status };
+      for (const c of r.cells || []) {
+        const col = t.cols.find(x => x.key === c.col);
+        ix[c.path] = { unit: col.unit, value: c.value, label: `${t.title} · ${r.label} · ${col.label}`, status: t.status };
+      }
+    }
+  }
+  return ix;
+}
+function parse(unit, s) {
+  s = String(s).trim();
+  if (unit === "text") return s;
+  if (unit === "float") return /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN;
+  return /^\d+$/.test(s) ? parseInt(s, 10) : NaN;
+}
+function problem(unit, v) {
+  if (unit === "text") return v && !v.includes('"') ? "" : "글자를 넣어 주세요(\" 는 못 씀)";
+  if (Number.isNaN(v)) return unit === "float" ? "0 이상 수(예 0.5)" : "0 이상 정수";
+  if (unit === "%" && (v < 0 || v > 100)) return "0~100";
+  return "";
+}
+// 지금 보이는 값(초안이 있으면 초안)
+function cur(path) { const ix = state._ix; if (path in state.draft) { const v = parse(ix[path].unit, state.draft[path]); return Number.isNaN(v) ? ix[path].value : v; } return ix[path] ? ix[path].value : undefined; }
+function changes() {
+  const ix = state._ix, out = [];
+  for (const [p, raw] of Object.entries(state.draft)) {
+    if (!ix[p]) continue;
+    const v = parse(ix[p].unit, raw);
+    if (v === ix[p].value) continue;
+    out.push({ ...ix[p], current: ix[p].value, path: p, value: v, err: problem(ix[p].unit, v) });
+  }
+  return out;
+}
+function crossErrors() {
+  const e = [];
+  const s4 = ["monster_rate", "trap_rate", "oxygen_rate", "money_rate"].reduce((a, k) => a + (cur("EvtData.CHEST_RULES." + k) || 0), 0);
+  if (s4 >= 99) e.push(`상자 열기: 몬스터+함정+산소+돈 = ${s4} (99 미만이어야 함)`);
+  const mons = state.bal.tables.find(t => t.id === "monsters");
+  for (const r of (mons && mons.rows) || []) {
+    const b = r.base || `BtlData.MONSTERS.${r.key}`;
+    const lo = cur(`${b}.money_min`), hi = cur(`${b}.money_max`);
+    if (lo > hi) e.push(`${r.key}: 돈 최소 ${lo} > 최대 ${hi}`);
+  }
+  for (const [a, b, lab] of [["PoisonData.TICK_MIN", "PoisonData.TICK_MAX", "독 피해"], ["EvtData.CHEST_RULES.trap_damage_min", "EvtData.CHEST_RULES.trap_damage_max", "함정 피해"],
+    ["EvtData.CHEST_RULES.money_min", "EvtData.CHEST_RULES.money_max", "상자 돈"], ["BtlData.RULES.crit_percent_min", "BtlData.RULES.crit_percent_max", "치명타 배율"],
+    ["HuntBagData.LOSS_PERCENT_MIN", "HuntBagData.LOSS_PERCENT_MAX", "잃는 비율"]]) {
+    const lo = cur(a), hi = cur(b);
+    if (lo !== undefined && hi !== undefined && lo > hi) e.push(`${lab}: 최소 ${lo} > 최대 ${hi}`);
+  }
+  return e;
+}
+function pendingFor(path) {
+  const p = state.props.filter(x => x.field === path && x.status === "requested").sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0))[0];
+  return p ? `<span class="pend">요청됨 → ${esc(p.proposed)}</span>` : "";
+}
+function input(path, unit) {
+  const ix = state._ix[path]; if (!ix) return "";
+  if (unit === "ref") return `<span class="ro">${esc(ix.value)}</span>`;
+  const has = path in state.draft, raw = has ? state.draft[path] : String(ix.value);
+  const v = parse(unit, raw), changed = has && v !== ix.value, err = changed && problem(unit, v);
+  return `<input class="v${unit === "text" ? " t" : ""}${changed ? " chg" : ""}${err ? " err" : ""}" id="in-${esc(path)}" data-p="${esc(path)}" value="${esc(raw)}" inputmode="${unit === "float" ? "decimal" : unit === "text" ? "text" : "numeric"}" aria-label="${esc(ix.label)}" title="지금 값 ${esc(ix.value)}${err ? " · " + err : ""}">${pendingFor(path)}`;
+}
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const pct = v => `<span class="mono">${v}%</span><span class="bar"><i style="width:${clamp(v, 0, 100)}%"></i></span>`;
+
+function derived(t) {
+  if (t.id === "chest_open") {
+    const m = cur("EvtData.CHEST_RULES.monster_rate"), tr = cur("EvtData.CHEST_RULES.trap_rate"), o = cur("EvtData.CHEST_RULES.oxygen_rate"), mo = cur("EvtData.CHEST_RULES.money_rate");
+    const rows = [["몬스터", m], ["함정", tr], ["산소", o], ["돈", mo], ["아이템", 100 - m - tr - o - mo]];
+    return `<div class="derived"><h3>상자 하나를 열 때</h3><table><tbody>${rows.map(([k, v]) => `<tr><td>${k}</td><td>${pct(v)}</td></tr>`).join("")}</tbody></table></div>`;
+  }
+  if (t.id === "monsters") {
+    const P = k => cur("BtlData.PLAYER." + k), R = k => cur("BtlData.RULES." + k);
+    const rows = t.rows.map(r => {
+      const M = k => cur(`${r.base || "BtlData.MONSTERS." + r.key}.${k}`);
+      const dag = P("agility") - M("agility");
+      return `<tr><td>${esc(r.label)}</td>
+        <td class="num">${Math.max(R("hit_min"), 100 - Math.max(0, M("evasion") - P("accuracy")))}%</td>
+        <td class="num">${Math.max(R("hit_min"), 100 - Math.max(0, P("evasion") - M("accuracy")))}%</td>
+        <td class="num">${clamp(M("ambush_rate") - dag * R("ambush_per_agility"), R("ambush_min"), R("ambush_max"))}%</td>
+        <td class="num">${clamp(R("flee_base") + dag * R("flee_per_agility"), R("flee_min"), R("flee_max"))}%</td>
+        <td class="num">${Math.ceil(M("hp") / Math.max(1, P("atk")))}</td>
+        <td class="num">${Math.ceil(P("max_hp") / Math.max(1, M("atk")))}</td></tr>`;
+    }).join("");
+    return `<div class="derived"><h3>참고 계산 (플레이어 능력치·전투 규칙과 합친 실제 확률, 고친 값 포함)</h3><div class="scroll"><table>
+      <thead><tr><th>몬스터</th><th class="num">내 명중</th><th class="num">몬스터 명중</th><th class="num">기습</th><th class="num">도망</th><th class="num">내가 잡는 타수</th><th class="num">내가 버티는 타수</th></tr></thead>
+      <tbody>${rows}</tbody></table></div><p class="d">타수는 명중·치명타·2회 공격을 빼고 공격력만으로 센 값입니다.</p></div>`;
+  }
+  if (t.rowPct) {
+    const rows = t.rows.map(r => {
+      const w = t.cols.map(c => { const cell = r.cells.find(x => x.col === c.key); return cell ? (cur(cell.path) || 0) : 0; });
+      const tot = w.reduce((a, b) => a + b, 0);
+      return `<tr><td>${esc(r.label)}</td>${w.map(x => `<td class="num mono">${tot ? Math.round(1000 * x / tot) / 10 : 0}%</td>`).join("")}</tr>`;
+    }).join("");
+    return `<div class="derived"><h3>실제 확률 (가중치 ÷ 줄 합계, 고친 값 포함)</h3><div class="scroll"><table>
+      <thead><tr><th></th>${t.cols.map(c => `<th class="num">${esc(c.label)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  }
+  if (t.levelOf) return levelTable(t);
+  return "";
+}
+
+// 레벨별 필요 경험치 곡선(고친 값 포함). x = 지금 레벨, y = 다음 레벨까지 경험치. 고정 viewBox라 폭에 맞춰 줄어든다.
+function expChart(need, title) {
+  if (need.length < 2) return "";
+  const W = 640, H = 230, L = 52, R = 14, T = 16, B = 34, max = Math.max(...need, 1);
+  if (!Number.isFinite(max)) return "";
+  const nice = [1, 2, 2.5, 5, 10], mag = 10 ** Math.floor(Math.log10(max / 4));
+  const step = mag * nice.find(k => mag * k * 4 >= max), top = step * Math.ceil(max / step);
+  const x = i => L + (W - L - R) * i / (need.length - 1), y = v => T + (H - T - B) * (1 - v / top);
+  const pts = need.map((v, i) => `${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const grid = [];
+  for (let k = 0; k * step <= top + 1e-9 && k <= 20; k++) { const v = k * step; grid.push(`<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${v.toLocaleString()}</text>`); }
+  const xt = [];
+  for (let i = 0; i < need.length; i++) if (i === 0 || (i + 1) % 10 === 0 || i === need.length - 1) xt.push(`<text x="${x(i)}" y="${H - 12}" text-anchor="middle" font-size="11" fill="var(--muted)">Lv ${i + 1}</text>`);
+  const last = need.length - 1;
+  return `<figure class="chart"><figcaption>${esc(title)}</figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}: Lv 1 ${need[0]}에서 Lv ${last + 1} ${need[last]}까지">
+    ${grid.join("")}<polygon points="${x(0)},${y(0)} ${pts} ${x(last)},${y(0)}" fill="var(--brass-soft)"/>
+    <polyline points="${pts}" fill="none" stroke="var(--brass)" stroke-width="2.5" stroke-linejoin="round"/>
+    <circle cx="${x(last)}" cy="${y(need[last])}" r="4" fill="var(--brass)"/><text x="${x(last) - 8}" y="${y(need[last]) + 4}" text-anchor="end" font-size="12" font-weight="600" fill="var(--ink)">${need[last].toLocaleString()}</text>
+    ${xt.join("")}</svg></figure>`;
+}
+
+// 레벨별 표: 필요 경험치(고친 값 포함)로 누적 경험치·능력치·필요한 사냥 수를 센다.
+function levelTable(t) {
+  const need = t.rows.map(r => cur(r.cells[0].path) || 0);
+  const lines = [];
+  let acc = 0;
+  if (t.levelOf === "player") {
+    const hp0 = cur("BtlData.PLAYER.max_hp"), atk0 = cur("BtlData.PLAYER.atk");
+    const ghp = cur("LevelData.GROWTH_PER_LEVEL.max_hp"), gatk = cur("LevelData.GROWTH_PER_LEVEL.atk");
+    const mons = (state.bal.tables.find(x => x.id === "monsters") || { rows: [] }).rows.filter(r => /^등급|^보스/.test(r.tag || ""));
+    const mexp = mons.map(r => ({ name: r.label.split(" · ")[0], e: cur(`LevelData.MONSTER_EXP.${r.key}`) || 0 }));
+    for (let i = 0; i <= need.length; i++) {
+      const n = need[i];
+      lines.push(`<tr><td><b>Lv ${i + 1}</b></td><td class="num mono">${acc}</td><td class="num mono">${n ?? "최대"}</td><td class="num mono">${hp0 + ghp * i}</td><td class="num mono">${atk0 + gatk * i}</td>
+        ${mexp.map(m => `<td class="num mono">${n === undefined ? "" : m.e ? Math.ceil(n / m.e) : "—"}</td>`).join("")}</tr>`);
+      acc += n || 0;
+    }
+    return `<div class="derived">${expChart(need, "다음 레벨까지 필요한 경험치")}<h3>레벨별 표 (참고 계산, 장비 제외)</h3><div class="scroll"><table>
+      <thead><tr><th>레벨</th><th class="num">도달 누적 경험치</th><th class="num">다음까지</th><th class="num">최대 HP</th><th class="num">공격력</th>${mexp.map(m => `<th class="num">${esc(m.name)}<br><span class="u">마리 (${m.e})</span></th>`).join("")}</tr></thead>
+      <tbody>${lines.join("")}</tbody></table></div><p class="d">오른쪽 칸은 그 레벨에서 다음 레벨까지 한 종류만 잡을 때 필요한 마리 수(괄호는 한 마리 경험치). 처음부터 최대 레벨까지 누적 ${acc}.</p></div>`;
+  }
+  const b = cur("ExpedData.CREW_GROWTH.base_stats.max_hp"), g = cur("ExpedData.CREW_GROWTH.growth.max_hp");
+  for (let i = 0; i <= need.length; i++) {
+    lines.push(`<tr><td><b>Lv ${i + 1}</b></td><td class="num mono">${acc}</td><td class="num mono">${need[i] ?? "최대"}</td><td class="num mono">${b + g * i}</td></tr>`);
+    acc += need[i] || 0;
+  }
+  return `<div class="derived">${expChart(need, "동료: 다음 레벨까지 필요한 경험치")}<h3>동료 레벨별 표 (참고 계산)</h3><div class="scroll"><table>
+    <thead><tr><th>레벨</th><th class="num">도달 누적 경험치</th><th class="num">다음까지</th><th class="num">최대 체력</th></tr></thead>
+    <tbody>${lines.join("")}</tbody></table></div></div>`;
+}
+
+function tableHtml(t) {
+  const st = t.status === "확정" ? `<span class="chip bad">확정 — 바꾸면 명세 개정</span>` : t.status === "잠정" ? `<span class="chip brass">잠정 · 읽기 전용</span>` : `<span class="chip ok">임시값 · 바로 반영</span>`;
+  let body = "";
+  if (t.layout === "kv") {
+    body = `<div class="scroll"><table><thead><tr><th>항목</th><th>값</th><th class="u">단위</th><th class="muted">원본 이름</th></tr></thead><tbody>${t.rows.map(r => `
+      <tr><td>${esc(r.label)}</td><td>${input(r.path, r.unit)}</td><td class="mono muted">${esc(UNIT[r.unit] || r.unit)}</td><td class="mono muted">${esc(r.key)}</td></tr>`).join("")}</tbody></table></div>`;
+  } else if (t.layout === "grid" || t.layout === "weights") {
+    const tot = t.layout === "weights" ? t.rows.reduce((a, r) => a + (cur(r.cells.find(c => c.col === "weight").path) || 0), 0) : 0;
+    body = `<div class="scroll"><table><thead><tr><th>${t.layout === "weights" ? "아이템" : "키"}</th>${t.cols.map(c => `<th>${esc(c.label)}<br><span class="u mono">${esc(UNIT[c.unit] || c.unit)}</span></th>`).join("")}${t.layout === "weights" ? "<th>뽑힐 확률</th>" : ""}</tr></thead><tbody>${t.rows.map(r => `
+      <tr><td><b>${esc(r.label)}</b><br><span class="mono muted">${esc(r.key)}</span></td>${t.cols.map(c => { const cell = r.cells.find(x => x.col === c.key); return `<td>${cell ? input(cell.path, c.unit) : ""}</td>`; }).join("")}
+      ${t.layout === "weights" ? `<td>${pct(tot ? Math.round(100 * cur(r.cells.find(c => c.col === "weight").path) / tot) : 0)}</td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+  } else if (t.layout === "count") {
+    const tot = t.rows.reduce((a, r) => a + r.count, 0);
+    body = `<table><thead><tr><th>칸 내용</th><th class="num">칸 수</th><th>비율</th></tr></thead><tbody>${t.rows.map(r => `<tr><td>${esc(r.label)}</td><td class="num mono">${r.count}</td><td>${pct(Math.round(100 * r.count / tot))}</td></tr>`).join("")}</tbody></table>`;
+  }
+  return `<section class="layer" id="t-${esc(t.id)}"><div class="h"><h2>${esc(t.title)}</h2><div class="chips"><span class="chip">${esc(t.sys)}</span>${st}</div></div>
+    <p class="d">${esc(t.desc)}</p>${body}<div data-derived="${esc(t.id)}">${derived(t)}</div></section>`;
+}
+
+function renderTabs() {
+  const open = state.props.filter(p => p.status === "requested").length;
+  const nav = document.getElementById("tabs");
+  nav.innerHTML = TABS.map(t => `<button role="tab" aria-selected="${t.key === state.tab}" data-k="${t.key}">${t.label}${t.key === "prop" && open ? `<span class="n">${open}</span>` : ""}</button>`).join("");
+  nav.querySelectorAll("button").forEach(b => b.onclick = () => setTab(b.dataset.k));
+}
+function renderDock() {
+  const dock = document.getElementById("dock");
+  if (!state.loaded || state.tab !== "balance") { dock.hidden = true; return; }
+  const ch = changes(), bad = ch.filter(c => c.err).length, cross = crossErrors();
+  dock.hidden = false;
+  document.getElementById("dcnt").textContent = ch.length ? `바꾼 값 ${ch.length}개${bad ? ` · 고칠 칸 ${bad}개` : ""}` : "바꾼 값 없음";
+  const go = document.getElementById("dgo");
+  go.disabled = !ch.length || bad > 0 || cross.length > 0 || !state.db;
+  const msg = document.getElementById("dmsg");
+  if (!msg.dataset.keep) { msg.className = "msg err"; msg.textContent = cross.join(" · ") || (!state.db ? "로그인한 상태에서만 반영 요청을 보낼 수 있습니다." : ""); }
+}
+function render() {
+  renderTabs();
+  state._ix = cellIndex();
+  const v = document.getElementById("view"), b = state.bal;
+  document.getElementById("stamp").textContent = b && b.commit ? `사본 커밋 ${b.commit} · ${fmt(b.updatedAt)}` : (state.failed ? "사본을 못 불러옴" : "사본 불러오는 중…");
+  const open = state.props.filter(p => p.status === "requested").length;
+  document.getElementById("pending").textContent = open ? `지금 처리 대기 ${open}건.` : "";
+  if (state.failed) { v.innerHTML = `<div class="state">${esc(state.failed)}</div>`; renderDock(); return; }
+  if (!state.loaded) { v.innerHTML = `<div class="state">수치표를 불러오는 중입니다.</div>`; renderDock(); return; }
+  if (state.tab === "prop") { renderProps(v); renderDock(); return; }
+  if (state.tab === "crew") { renderCrew(v); renderDock(); return; }
+  if (state.tab === "jobs") { renderJobs(v); renderDock(); return; }
+  if (!b) { v.innerHTML = `<div class="state">아직 수치표 사본이 없습니다. 다음 /next가 저장소 data/ 값으로 채웁니다.</div>`; renderDock(); return; }
+  const groups = [];
+  for (const t of b.tables) { const g = t.group || ""; let x = groups.find(y => y.g === g); if (!x) groups.push(x = { g, ts: [] }); x.ts.push(t); }
+  v.innerHTML = `<div class="jump">${groups.map(x => `${x.g ? `<span class="jg">${esc(x.g)}</span>` : ""}${x.ts.map(t => `<a href="#t-${esc(t.id)}" data-j="${esc(t.id)}">${esc(t.title.split(" — ")[0])}</a>`).join("")}`).join("")}</div>
+    ${groups.map(x => `${x.g ? `<h2 class="grp">${esc(x.g)}</h2>` : ""}<div class="layers">${x.ts.map(tableHtml).join("")}</div>`).join("")}
+    <p class="d muted mono" style="margin-top:14px">원본 파일: ${(b.files || []).map(esc).join(" · ")}</p>`;
+  v.querySelectorAll("[data-j]").forEach(a => a.onclick = ev => { ev.preventDefault(); document.getElementById("t-" + a.dataset.j).scrollIntoView({ behavior: "smooth" }); });
+  v.querySelectorAll("input.v").forEach(inp => inp.addEventListener("input", onEdit));
+  renderDock();
+}
+function onEdit(ev) {
+  const inp = ev.target, p = inp.dataset.p, ix = state._ix[p];
+  state.draft[p] = inp.value;
+  if (parse(ix.unit, inp.value) === ix.value) delete state.draft[p];
+  saveDraft();
+  const v = parse(ix.unit, inp.value), changed = v !== ix.value, err = changed && problem(ix.unit, v);
+  inp.classList.toggle("chg", changed); inp.classList.toggle("err", !!err);
+  inp.title = `지금 값 ${ix.value}${err ? " · " + err : ""}`;
+  // 이 표의 참고 계산과 몬스터 표 계산(플레이어·규칙 값이 바뀌어도)만 다시 그림
+  for (const t of state.bal.tables) { const d = document.querySelector(`[data-derived="${t.id}"]`); if (d) d.innerHTML = derived(t); }
+  const tw = state.bal.tables.filter(t => t.layout === "weights");
+  for (const t of tw) { const sec = document.getElementById("t-" + t.id); if (sec && sec.contains(inp)) { const tot = t.rows.reduce((a, r) => a + (cur(r.cells.find(c => c.col === "weight").path) || 0), 0); sec.querySelectorAll("tbody tr").forEach((tr, i) => { const w = cur(t.rows[i].cells.find(c => c.col === "weight").path); tr.lastElementChild.innerHTML = pct(tot ? Math.round(100 * w / tot) : 0); }); } }
+  delete document.getElementById("dmsg").dataset.keep;
+  renderDock();
+}
+document.getElementById("dreset").onclick = () => { state.draft = {}; saveDraft(); delete document.getElementById("dmsg").dataset.keep; render(); };
+document.getElementById("dgo").onclick = async () => {
+  const ch = changes(); if (!ch.length || !state.db) return;
+  const go = document.getElementById("dgo"), msg = document.getElementById("dmsg"), note = document.getElementById("dnote").value.trim();
+  go.disabled = true; msg.className = "msg"; msg.textContent = "보내는 중…";
+  const batch = "b" + Date.now(), now = Date.now();
+  try {
+    for (const c of ch) {
+      await state.db.collection("proposals").add({ target: "balance", targetName: "수치표", kind: "balance", field: c.path, fieldLabel: c.label,
+        current: String(c.current), proposed: String(c.value), value: c.value, unit: c.unit, fixed: c.status === "확정",
+        note, status: "requested", response: "", by: state.me, createdAt: now, batch, files: [] });
+    }
+    state.draft = {}; saveDraft(); document.getElementById("dnote").value = "";
+    msg.className = "msg ok"; msg.textContent = `${ch.length}개를 반영 요청했습니다. 다음 /next나 빌드 직전 점검이 저장소에 넣습니다.`; msg.dataset.keep = "1";
+    render();
+  } catch (e) { msg.className = "msg err"; msg.textContent = "보내지 못했습니다: " + (e && e.message || "권한이 없거나 연결이 끊겼습니다."); msg.dataset.keep = "1"; go.disabled = false; }
+};
+
+// 동료 탭 — meta/crew 사본(읽기 전용). 원본은 CREW-01 명세(구현 전) 또는 저장소 data/crew/(구현 뒤).
+const ST_CHIP = { "확정": "bad", "잠정": "brass", "임시값": "ok" };
+const stChip = s => s ? `<span class="chip ${ST_CHIP[s] || ""}">${esc(s)}</span>` : "";
+function crewSection(id, title, status, desc, body) {
+  return `<section class="layer" id="c-${id}"><div class="h"><h2>${esc(title)}</h2><div class="chips"><span class="chip">CREW-01</span>${stChip(status)}</div></div>
+    ${desc ? `<p class="d">${esc(desc)}</p>` : ""}${body}</section>`;
+}
+function renderCrew(v) {
+  const c = state.crew;
+  if (!c) { v.innerHTML = `<div class="state">아직 동료 데이터 사본이 없습니다. CREW-01 명세가 정리되면 채웁니다.</div>`; return; }
+  const st = c.status || {};
+  const stats = c.statKeys || [];
+  const grades = crewSection("grades", "등급", st.grades, c.gradeNote || "D가 가장 낮고 C·B·A·S 순으로 좋아집니다.",
+    `<div class="scroll"><table><thead><tr><th>등급</th><th class="num">액티브 스킬</th><th class="num">패시브 스킬</th><th class="num">고유 스킬</th>${stats.map(s => `<th class="num">${esc(s.label)}<br><span class="u mono">${esc(s.key)}</span></th>`).join("")}</tr></thead>
+    <tbody>${(c.grades || []).map(g => `<tr><td><b>${esc(g.grade)}</b>${g.label ? ` <span class="muted">${esc(g.label)}</span>` : ""}</td>
+      <td class="num mono">${g.active ?? 0}</td><td class="num mono">${g.passive ?? 0}</td><td class="num mono">${g.unique ?? 0}</td>
+      ${stats.map(s => `<td class="num mono">${esc((g.stats || {})[s.key] ?? "")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    ${c.statNote ? `<p class="d">${esc(c.statNote)}</p>` : ""}`);
+  const jobs = crewSection("jobs", "직업", st.jobs, c.jobNote || "",
+    `<table><thead><tr><th>직업</th><th class="muted">id</th><th>처음 얻는 동료</th></tr></thead><tbody>${(c.jobs || []).map(j => `<tr><td><b>${esc(j.name)}</b></td><td class="mono muted">${esc(j.id)}</td><td>${j.first ? `<span class="chip ok">첫 동료</span>` : ""}</td></tr>`).join("")}</tbody></table>`);
+  const nm = c.names || {};
+  const pills = a => `<div class="jump">${(a || []).map(x => `<span class="chip">${esc(x)}</span>`).join("")}</div>`;
+  const names = crewSection("names", "D~A 이름 글자", st.names, `${nm.note || ""} 만들 수 있는 이름 ${(nm.family || []).length * (nm.given || []).length}개.`,
+    `<h3 class="muted" style="font-size:12px;font-weight:500;margin:6px 0 4px">이름 (${(nm.given || []).length})</h3>${pills(nm.given)}
+     <h3 class="muted" style="font-size:12px;font-weight:500;margin:6px 0 4px">성 (${(nm.family || []).length})</h3>${pills(nm.family)}
+     ${nm.format ? `<p class="d mono">형식 ${esc(nm.format)}${nm.example ? ` · 예 ${esc(nm.example)}` : ""}</p>` : ""}`);
+  const sk = c.skills || {};
+  const skRows = (a, kind) => (a || []).map(s => `<tr><td><b>${esc(s.name)}</b></td><td>${kind}</td><td class="mono muted">${esc(s.id)}</td><td class="muted">${esc(s.desc || "")}</td></tr>`).join("");
+  const skills = crewSection("skills", "스킬 목록", st.skills, sk.note || "",
+    `<div class="scroll"><table><thead><tr><th>스킬</th><th>종류</th><th class="muted">id</th><th>설명</th></tr></thead><tbody>${skRows(sk.active, "액티브")}${skRows(sk.passive, "패시브")}</tbody></table></div>`);
+  const q = state.crewQ.trim();
+  const sList = (c.sCrew || []).filter(s => !q || [s.slot, s.name, s.job, s.unique && s.unique.name].some(x => String(x || "").includes(q)));
+  const named = (c.sCrew || []).filter(s => s.fixedName).length;
+  const screw = crewSection("s", `S 동료 (${(c.sCrew || []).length}칸)`, st.sCrew, `${c.sNote || ""} 이름을 정한 칸 ${named}개.`,
+    `<input class="v t" id="crewq" style="width:14em;text-align:left;margin-bottom:8px" placeholder="이름·직업·스킬 찾기" value="${esc(state.crewQ)}" aria-label="S 동료 찾기">
+     <div class="scroll"><table><thead><tr><th class="muted">칸</th><th>이름</th><th>직업</th><th>고유 스킬</th><th>액티브·패시브</th></tr></thead><tbody>${sList.map(s => `<tr>
+      <td class="mono muted">${esc(s.slot)}</td><td><b>${esc(s.name)}</b> ${s.fixedName ? `<span class="chip ok">정한 이름</span>` : `<span class="chip">임시 이름</span>`}</td>
+      <td>${esc(s.job)}</td><td>${esc(s.unique ? s.unique.name : "")}</td><td class="muted">${esc((s.skills || []).join(" · "))}</td></tr>`).join("")}</tbody></table></div>`);
+  v.innerHTML = `<div class="jump"><a href="#c-grades" data-cj="grades">등급</a><a href="#c-jobs" data-cj="jobs">직업</a><a href="#c-names" data-cj="names">이름</a><a href="#c-skills" data-cj="skills">스킬</a><a href="#c-s" data-cj="s">S 동료</a></div>
+    <p class="d muted" style="margin:0 0 10px">${esc(c.source || "")}${c.spec ? ` · ${esc(c.spec)}` : ""} · 읽기 전용입니다. 바꾸고 싶은 값은 채팅으로 알려 주세요(동료 데이터가 저장소에 들어가면 수치표처럼 칸에서 고칠 수 있게 합니다).</p>
+    <div class="layers">${grades}${jobs}${names}${skills}${screw}</div>`;
+  v.querySelectorAll("[data-cj]").forEach(a => a.onclick = ev => { ev.preventDefault(); document.getElementById("c-" + a.dataset.cj).scrollIntoView({ behavior: "smooth" }); });
+  const qi = document.getElementById("crewq");
+  qi.addEventListener("input", () => { state.crewQ = qi.value; const pos = qi.selectionStart; renderCrew(v); const n = document.getElementById("crewq"); n.focus(); n.setSelectionRange(pos, pos); });
+}
+
+// 직군 탭 — meta/jobs(제안안, 읽기 전용). 게임 규칙이 아니며 기존 10개 직업만 CREW-01 확정.
+function renderJobs(v) {
+  const J = state.jobs;
+  if (!J) { v.innerHTML = `<div class="state">아직 직군 정리안이 없습니다.</div>`; return; }
+  const all = J.groups.flatMap(g => g.subs.flatMap(s => s.jobs));
+  const fixedN = all.filter(j => j.status === "확정").length;
+  const q = state.jobsQ.trim();
+  const hit = j => (!state.jobsOnly || j.status === "확정") && (!q || [j.name, j.id, j.desc, j.stat].some(x => String(x || "").includes(q)));
+  const chip = s => s === "확정" ? `<span class="chip bad">기존·확정</span>` : `<span class="chip">제안</span>`;
+  const summary = `<section class="layer" id="j-sum"><div class="h"><h2>한눈에 보기</h2><div class="chips"><span class="chip brass">${esc(J.status)}</span></div></div>
+    <p class="d">${esc(J.note)}</p>
+    <div class="scroll"><table><thead><tr><th>역할군</th><th class="num">직군 수</th><th class="num">기존</th><th>세부 파트</th></tr></thead><tbody>${J.groups.map(g => { const js = g.subs.flatMap(s => s.jobs); return `<tr><td><a href="#j-${g.id}" data-jj="${g.id}"><b>${esc(g.name)}</b></a></td><td class="num mono">${js.length}</td><td class="num mono">${js.filter(j => j.status === "확정").length}</td><td class="muted">${g.subs.map(s => esc(s.name)).join(" · ")}</td></tr>`; }).join("")}
+    <tr><td><b>합계</b></td><td class="num mono"><b>${all.length}</b> / ${J.target}</td><td class="num mono">${fixedN}</td><td></td></tr></tbody></table></div></section>`;
+  const mapping = `<section class="layer" id="j-map"><div class="h"><h2>지금 직업 10개는 어디에</h2></div>
+    <div class="scroll"><table><thead><tr><th>직업</th><th>역할군</th><th>세부 파트</th><th>메모</th></tr></thead><tbody>${(J.mapping || []).map(m => `<tr><td><b>${esc(m[0])}</b></td><td>${esc(m[1])}</td><td>${esc(m[2])}</td><td class="muted">${esc(m[3])}</td></tr>`).join("")}</tbody></table></div></section>`;
+  const rec = `<section class="layer" id="j-rec"><div class="h"><h2>추천</h2></div><ol style="margin:0;padding-left:1.3em">${(J.recommend || []).map(r => `<li class="d" style="margin:4px 0">${esc(r)}</li>`).join("")}</ol></section>`;
+  const groups = J.groups.map(g => { const rows = g.subs.map(s => { const js = s.jobs.filter(hit); return js.length ? `<tr><td colspan="4" class="muted" style="font-size:12px;padding-top:10px"><b>${esc(s.name)}</b> (${s.jobs.length})</td></tr>` + js.map(j => `<tr><td><b>${esc(j.name)}</b> ${chip(j.status)}</td><td>${esc(j.stat)}</td><td class="muted">${esc(j.desc)}</td><td class="mono muted">${esc(j.id)}</td></tr>`).join("") : ""; }).join("");
+    return `<section class="layer" id="j-${g.id}"><div class="h"><h2>${esc(g.name)} (${g.subs.reduce((a, s) => a + s.jobs.length, 0)})</h2></div><p class="d">${esc(g.desc)}</p>
+      <div class="scroll"><table><thead><tr><th>직군</th><th>대표 능력치</th><th>하는 일</th><th class="muted">id</th></tr></thead><tbody>${rows || `<tr><td colspan="4" class="muted">찾는 직군이 없습니다.</td></tr>`}</tbody></table></div></section>`; }).join("");
+  v.innerHTML = `<div class="jump"><a href="#j-sum" data-jj="sum">한눈에</a><a href="#j-map" data-jj="map">지금 직업</a><a href="#j-rec" data-jj="rec">추천</a>${J.groups.map(g => `<a href="#j-${g.id}" data-jj="${g.id}">${esc(g.name)}</a>`).join("")}</div>
+    <p class="d muted" style="margin:0 0 10px">정리안 ${esc(J.updated || "")} · 읽기 전용입니다. 바꾸고 싶은 직군·파트는 채팅으로 알려 주세요.</p>
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;flex-wrap:wrap"><input class="v t" id="jobq" style="width:14em;text-align:left" placeholder="직군·하는 일 찾기" value="${esc(state.jobsQ)}" aria-label="직군 찾기"><label class="d" style="margin:0"><input type="checkbox" id="jobonly" ${state.jobsOnly ? "checked" : ""}> 기존 직업만</label></div>
+    <div class="layers">${summary}${mapping}${rec}${groups}</div>`;
+  v.querySelectorAll("[data-jj]").forEach(a => a.onclick = ev => { ev.preventDefault(); document.getElementById("j-" + a.dataset.jj).scrollIntoView({ behavior: "smooth" }); });
+  const qi = document.getElementById("jobq");
+  qi.addEventListener("input", () => { state.jobsQ = qi.value; const pos = qi.selectionStart; renderJobs(v); const n = document.getElementById("jobq"); n.focus(); n.setSelectionRange(pos, pos); });
+  document.getElementById("jobonly").onchange = e => { state.jobsOnly = e.target.checked; renderJobs(v); };
+}
+
+function renderProps(v) {
+  if (!state.props.length) { v.innerHTML = `<div class="state">아직 반영 요청이 없습니다. 수치표에서 값을 고치고 '반영 요청'을 누르세요.</div>`; return; }
+  const list = [...state.props].sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+  v.innerHTML = `<div class="plist">${list.map(p => {
+    const [lab, cls] = STATUS[p.status] || [p.status, ""];
+    return `<div class="prow">
+      <div class="h"><span><b>${esc(p.fieldLabel || p.field)}</b></span><span class="chips">${p.fixed ? `<span class="chip bad">확정값</span>` : ""}<span class="chip ${cls}">${lab}</span></span></div>
+      <div class="chg"><s>${esc(p.current)}</s> → <b>${esc(p.proposed)}</b> <span class="mono muted">${esc(p.field)}</span></div>
+      ${p.note ? `<div class="resp">메모: ${esc(p.note)}</div>` : ""}
+      ${p.response ? `<div class="resp">처리: ${esc(p.response)}${p.commit ? ` <span class="mono">${esc(p.commit)}</span>` : ""}</div>` : ""}
+      <div class="h"><span class="mono muted">${fmt(p.createdAt)}</span>${p.status === "requested" && p.by === state.me ? `<button class="btn ghost small" data-del="${esc(p._id)}">요청 취소</button>` : ""}</div>
+    </div>`; }).join("")}</div>`;
+  v.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { await state.db.collection("proposals").doc(b.dataset.del).delete(); } catch (e) { b.disabled = false; b.textContent = "취소하지 못함"; }
+  });
+}
+
+// 수치표 사본은 두 곳: db meta/balance(/next가 갱신)와 페이지 옆 파일 balance.json(게시 때 함께 올림). 더 새것을 쓴다.
+function pickBal() {
+  const a = state.balDb, f = state.balFile;
+  state.bal = !a ? f || null : !f ? a : ((f.updatedAt || 0) > (a.updatedAt || 0) ? f : a);
+}
+fetch("balance.json").then(r => r.ok ? r.json() : null).then(j => {
+  if (!j || !j.tables) return;
+  state.balFile = j; pickBal();
+  if (!(document.activeElement && document.activeElement.classList.contains("v"))) render();
+}).catch(() => {});
+render();
+(async () => {
+  const timer = setTimeout(() => { if (!state.loaded) { state.failed = "수치표를 불러오지 못했습니다. 로그인했는지 확인하고 페이지를 다시 열어 주세요."; render(); } }, 10000);
+  const db = await (window.claude && window.claude.use ? window.claude.use("db") : null);
+  if (!db) { clearTimeout(timer); state.failed = "도감 데이터에 연결할 수 없습니다. claude.ai에 로그인한 상태로 열어 주세요."; render(); return; }
+  state.db = db;
+  try { const u = await window.claude.use("user"); if (u) state.me = await u.id(); } catch (e) {}
+  db.collection("meta").onSnapshot(s => {
+    s.docs.forEach(d => { if (d.id === "balance") state.balDb = d.data(); if (d.id === "crew") state.crew = d.data(); if (d.id === "jobs") state.jobs = d.data(); });
+    pickBal();
+    if (!state.loaded) { state.loaded = true; clearTimeout(timer); }
+    // 입력 중이면 전체를 다시 그리지 않는다(포커스 유지)
+    if (!(document.activeElement && document.activeElement.classList.contains("v"))) render();
+  }, err => { clearTimeout(timer); state.failed = "수치표를 읽지 못했습니다(" + err.code + ")."; render(); });
+  db.collection("proposals").onSnapshot(s => {
+    state.props = s.docs.map(d => Object.assign({ _id: d.id }, d.data()));
+    if (state.loaded && !(document.activeElement && document.activeElement.classList.contains("v"))) render();
+  }, () => {});
+})();
+</script>
